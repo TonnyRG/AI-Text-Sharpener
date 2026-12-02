@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import io
 import json
 import math
@@ -25,6 +26,9 @@ from .fidelity import erase_regions, automatic_fit_failure
 from .formula import formula_layout, overlaps
 from .colors import region_layout, validate_colors
 from .typography import font_catalog, svg_document
+
+from .retouch import retouch_background
+from .notes import copy_notes
 
 MAX_PIXELS = 40_000_000
 
@@ -99,6 +103,8 @@ class StudioStore:
 
     def add_images(self, project, images):
         for name, image in images:
+            source_pptx = image.info.get("source_pptx")
+            source_index = image.info.get("source_slide")
             image = ImageOps.exif_transpose(image).convert("RGBA")
             if image.width * image.height > MAX_PIXELS:
                 raise ValueError("单张图片不得超过 4000 万像素，请先缩小图片。")
@@ -106,7 +112,14 @@ class StudioStore:
             flat.alpha_composite(image)
             page_id = uuid.uuid4().hex[:12]
             flat.convert("RGB").save(self.directory(project["id"]) / f"{page_id}.png")
-            project["pages"].append({"id": page_id, "name": name[:160],
+            metadata = {}
+            if source_pptx is not None:
+                source_name = "source-" + hashlib.sha256(source_pptx).hexdigest() + ".pptx"
+                source_path = self.directory(project["id"]) / source_name
+                if not source_path.exists():
+                    source_path.write_bytes(source_pptx)
+                metadata = {"source_pptx": source_name, "source_slide": source_index}
+            project["pages"].append({**metadata,"id": page_id, "name": name[:160],
                                      "width": image.width, "height": image.height,
                                      "regions": [], "status": "new", "render_revision": -1})
         project["revision"] += 1
@@ -195,6 +208,8 @@ def extract_image_slides(data: bytes, *, render_complex=False):
         rendered = render_pptx_pages(data, len(results), complex_pages)
         for number in complex_pages:
             results[number - 1] = (f"第 {number} 页", rendered[number])
+    for index, (_, image) in enumerate(results):
+        image.info.update(source_pptx=data, source_slide=index)
     return results
 
 
@@ -270,7 +285,7 @@ def compose_page(directory: Path, page: dict):
                 continue
         layouts[region["id"]] = layout
         enabled.append(region)
-    background = erase_regions(source, enabled)
+    background = retouch_background(erase_regions(source, enabled), page.get("retouch_strokes", []))
     buf = io.BytesIO()
     Image.fromarray(background).save(buf, format="PNG")
     body = [f'<image width="{page["width"]}" height="{page["height"]}" xlink:href="data:image/png;base64,{base64.b64encode(buf.getvalue()).decode()}"/>']
@@ -370,7 +385,11 @@ def export_vector_pptx(directory: Path, project: dict, progress=None, *, filenam
         slide = presentation.slides.add_slide(presentation.slide_layouts[6])
         slide.shapes.add_picture(io.BytesIO(png), (presentation.slide_width - w) // 2,
                                  (presentation.slide_height - h) // 2, width=w, height=h)
-        slide.notes_slide.notes_text_frame.text = "AI Text Sharpener · 保真文字轮廓（在 Studio 中编辑）\n" + "\n".join(r.get("latex", "") if r.get("kind") == "formula" else r["text"] for r in page["regions"])
+        if page.get("source_pptx"):
+            source_name = page["source_pptx"]
+            if not re.fullmatch(r"source-[0-9a-f]{64}\.pptx", source_name):
+                raise ValueError("原始 PPT 文件记录无效。")
+            copy_notes((directory / source_name).read_bytes(), page["source_slide"], slide, str(index))
         svgs.append(svg.encode())
     raw = io.BytesIO()
     presentation.save(raw)

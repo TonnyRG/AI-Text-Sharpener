@@ -46,7 +46,7 @@ for(const list of document.querySelectorAll('[data-tabs]')){
 
 function updateCanvasTools(){
   document.body.classList.toggle('drawing-mode',!!drawingTool);
-  for(const [id,active] of [['selectBtn',!drawingTool&&!editingBox],['drawBtn',drawingTool==='add'],['areaScanBtn',drawingTool==='scan']]){
+  for(const [id,active] of [['selectBtn',!drawingTool&&!editingBox],['drawBtn',drawingTool==='add'],['areaScanBtn',drawingTool==='scan'],['brushBtn',drawingTool==='brush']]){
     $(id).classList.toggle('active',active);
     $(id).setAttribute('aria-pressed',String(active));
   }
@@ -58,7 +58,7 @@ function toggleDrawingTool(tool){
   cancelCanvasPointer();
   editingBox=false;drawingTool=next;
   updateBoxButton();
-  if(next){previewAutoShow=false;setMode('original');}
+  if(next){previewAutoShow=false;setMode(next==='brush'?'result':'original');}
   else drawOverlay();
 }
 
@@ -81,8 +81,8 @@ function safeRun(fn) { return (...args) => Promise.resolve().then(() => fn(...ar
 function setBusy(value) {
   if(value&&drawingTool){cancelCanvasPointer();drawingTool=null;updateCanvasTools();}
   busy = value; document.body.classList.toggle('busy', value);
-  for (const id of ['colorsBtn','reviewBtn','analyzeBtn','analyzeAllBtn','exportBtn','previewBtn','peekBtn','drawBtn','areaScanBtn','importBtn','newBtn','manageWorkspacesBtn','projectSelect','demoBtn','fitBtn','fitFontBtn','recognizeFormulaBtn','fitFormulaBtn','confirmExport','jsonExport']) {
-    $(id).disabled = value || (['colorsBtn','reviewBtn','analyzeBtn','analyzeAllBtn','exportBtn','previewBtn','peekBtn','drawBtn','areaScanBtn'].includes(id) && !page());
+  for (const id of ['colorsBtn','reviewBtn','analyzeBtn','analyzeAllBtn','exportBtn','previewBtn','peekBtn','drawBtn','areaScanBtn','brushBtn','importBtn','newBtn','manageWorkspacesBtn','projectSelect','demoBtn','fitBtn','fitFontBtn','recognizeFormulaBtn','fitFormulaBtn','confirmExport','jsonExport']) {
+    $(id).disabled = value || (['colorsBtn','reviewBtn','analyzeBtn','analyzeAllBtn','exportBtn','previewBtn','peekBtn','drawBtn','areaScanBtn','brushBtn'].includes(id) && !page());
   }
   for(const button of $('workspaceList').querySelectorAll('button'))button.disabled=value;
   renderReviewActions();for(const id of ['recoverColorBtn','singleColorBtn','applySelectionColor'])$(id).disabled=value||!!region()?.locked; if($('reviewDialog').open)renderReviewList();
@@ -95,7 +95,7 @@ function bindHistory() {
   if(!pageHistories.has(pageId))pageHistories.set(pageId,{undo:[],redo:[]});
   ({undo,redo}=pageHistories.get(pageId));editGroup=null;
 }
-function historySnapshot() { return {regions:clone(page().regions),selectedId,selectedIds:selection()}; }
+function historySnapshot() { return {regions:clone(page().regions),retouch_strokes:clone(page().retouch_strokes||[]),selectedId,selectedIds:selection()}; }
 function pushHistory(stack,snapshot) {stack.push(snapshot);if(stack.length>80)stack.shift();}
 function history(group=null) {
   if (!page()) return;
@@ -114,7 +114,7 @@ function rememberJobChanges(before) {
     if(content(previous.regions)===content(p.regions))continue;
     if(!pageHistories.has(p.id))pageHistories.set(p.id,{undo:[],redo:[]});
     const history=pageHistories.get(p.id);
-    pushHistory(history.undo,{regions:previous.regions,selectedId:previous.selectedId,selectedIds:previous.selectedIds});history.redo.length=0;
+    pushHistory(history.undo,{regions:previous.regions,retouch_strokes:clone(p.retouch_strokes||[]),selectedId:previous.selectedId,selectedIds:previous.selectedIds});history.redo.length=0;
   }
   bindHistory();setBusy(busy);
 }
@@ -146,13 +146,13 @@ async function updatePreview() {
   const version=previewVersion, pid=project.id, selectedPage=pageId;
   previewRunning=true;$('canvasHint').textContent='正在更新预览…';
   try {
-    const result=await api('/api/preview',{project_id:pid,page_id:selectedPage,regions:clone(page().regions)});
+    const result=await api('/api/preview',{project_id:pid,page_id:selectedPage,regions:clone(page().regions),retouch_strokes:clone(page().retouch_strokes||[])});
     if(version!==previewVersion||project?.id!==pid||pageId!==selectedPage||busy||pointer)return;
     const old=previewUrl;previewUrl=URL.createObjectURL(new Blob([result.svg],{type:'image/svg+xml'}));
     $('resultImage').src=previewUrl;if(old)URL.revokeObjectURL(old);
     for(const geometry of result.regions){const r=page().regions.find(r=>r.id===geometry.id);if(r)Object.assign(r,geometry);}
     installLiveResult(result.svg);
-    if(previewAutoShow&&mode==='original'&&!drawingTool)setMode('result');else setMode(mode);
+    if(previewAutoShow&&mode==='original'&&(!drawingTool||drawingTool==='brush'))setMode('result');else setMode(mode);
     drawOverlay();updateCanvasHint();renderReviewSummary();
   } catch(e) {
     if(version===previewVersion){$('canvasHint').textContent='预览未更新：'+e.message;throw e;}
@@ -193,7 +193,7 @@ async function loadProject(id, preferredPage) {
   project = await api(`/api/project?id=${encodeURIComponent(id)}`);
   pageId = project.pages.some(p => p.id === preferredPage) ? preferredPage : project.pages[0]?.id;
   selectedId = null; dirty = false; bindHistory();
-  mode=page()?.render_revision>=0?'result':'original';previewAutoShow=!!page()?.regions.length;
+  mode=page()?.render_revision>=0?'result':'original';previewAutoShow=!!(page()?.regions.length||page()?.retouch_strokes?.length);
   localStorage.setItem('sharpener-project', id);
   $('projectSelect').value = id; renderProject();
 }
@@ -221,7 +221,7 @@ function renderProject() {
     const label = document.createElement('span'); label.textContent = `${item.name} · ${pageStatusLabel(item)}`;
     if(item.error)button.title=item.error;
     button.append(img, label); button.onclick = safeRun(async () => {
-      if (busy) return; await flush(); if(busy)return; resetPreview();pageId = item.id; selectedId = null; bindHistory();mode=page()?.render_revision>=0?'result':'original';previewAutoShow=!!page()?.regions.length;renderProject();
+      if (busy) return; await flush(); if(busy)return; resetPreview();pageId = item.id; selectedId = null; bindHistory();mode=page()?.render_revision>=0?'result':'original';previewAutoShow=!!(page()?.regions.length||page()?.retouch_strokes?.length);renderProject();
     }); $('pages').append(button);
   }
   if (p) {
@@ -234,7 +234,7 @@ function renderProject() {
     $('canvasHint').textContent = '';
   }
   renderRegions(); renderInspector(); setMode(mode); setBusy(busy);
-  requestAnimationFrame(()=>{resize();if(page()?.regions.length)updatePreview().catch(e=>toast(e.message,true));});
+  requestAnimationFrame(()=>{resize();if(page()?.regions.length||page()?.retouch_strokes?.length)updatePreview().catch(e=>toast(e.message,true));});
 }
 function renderRegions() {
   const chosen=new Set(selection());
@@ -561,6 +561,11 @@ function drawOverlay() {
     if(!original&&r.ink_width&&r.ink_height)box.setAttribute('transform',turn(r));
     box.dataset.id=r.id;overlay.append(box);
   }
+  if(pointer?.type==='brush'){
+    const path=document.createElementNS('http://www.w3.org/2000/svg','polyline');
+    for(const [key,value] of Object.entries({points:pointer.points.map(p=>p.join(',')).join(' '),fill:'none',stroke:'#ed945a','stroke-width':pointer.radius*2,'stroke-linecap':'round','stroke-linejoin':'round',opacity:'.6'}))path.setAttribute(key,value);
+    overlay.append(path);
+  }
   const r=region();
   if(editingBox&&r){
     const [x,y,w,h]=r.bbox,box=rect(x,y,w,h,'erase editable');box.dataset.id=r.id;box.dataset.handle='move';box.dataset.target='source';overlay.append(box);
@@ -616,7 +621,13 @@ function setMode(next) {
 function position(evt) {const b=$('sheet').getBoundingClientRect();const p=page();return{x:(evt.clientX-b.left)*p.width/b.width,y:(evt.clientY-b.top)*p.height/b.height};}
 $('viewport').addEventListener('pointerdown',evt=>{
   if(busy||!page()||pointer||evt.isPrimary===false||evt.button!==0||peeking)return;const pos=position(evt);
-  if(drawingTool)pointer={type:'draw',tool:drawingTool,sx:pos.x,sy:pos.y,ex:pos.x,ey:pos.y};
+  if(drawingTool==='brush'){
+    const p=page();
+    if(pos.x<0||pos.y<0||pos.x>p.width||pos.y>p.height)return;
+    if(!$('brushSize').checkValidity()||!$('brushSize').value)return;
+    pointer={type:'brush',radius:Number($('brushSize').value)/2,points:[[pos.x,pos.y]]};
+  }
+  else if(drawingTool)pointer={type:'draw',tool:drawingTool,sx:pos.x,sy:pos.y,ex:pos.x,ey:pos.y};
   else if(evt.target.dataset.id){
     const {handle,target,id}=evt.target.dataset;
     if(!handle&&(evt.shiftKey||evt.ctrlKey||evt.metaKey)){select(id,true);document.activeElement?.blur();evt.preventDefault();return;}
@@ -650,7 +661,12 @@ $('viewport').addEventListener('pointerdown',evt=>{
 function moveCanvasPointer(evt) {
   if(!pointer||pointer.pointerId!==evt.pointerId)return;const pos=position(evt);
   pointer.lastEvent={pointerId:evt.pointerId,clientX:evt.clientX,clientY:evt.clientY,altKey:evt.altKey,shiftKey:evt.shiftKey};
-  if(['draw','marquee'].includes(pointer.type)){
+  if(pointer.type==='brush'){
+    const p=page();
+    const point=[Math.max(0,Math.min(p.width,pos.x)),Math.max(0,Math.min(p.height,pos.y))];
+    const last=pointer.points.at(-1);
+    if(Math.hypot(point[0]-last[0],point[1]-last[1])>=1&&pointer.points.length<10000)pointer.points.push(point);
+  }else if(['draw','marquee'].includes(pointer.type)){
     pointer.ex=pos.x;pointer.ey=pos.y;
     if(pointer.type==='marquee'){
       const scale=$('sheet').getBoundingClientRect().width/page().width;
@@ -705,7 +721,9 @@ function drawBounds(drag,p){
 $('overlay').addEventListener('pointerup',evt=>{
   if(!pointer||pointer.pointerId!==evt.pointerId)return;
   let scanBounds=null;
-  if(pointer.type==='draw') {
+  if(pointer.type==='brush'){
+    history();(page().retouch_strokes??=[]).push({radius:pointer.radius,points:pointer.points});markDirty();
+  }else if(pointer.type==='draw') {
     const pos=position(evt);pointer.ex=pos.x;pointer.ey=pos.y;
     const box=drawBounds(pointer,page()),[x,y,w,h]=box;
     if(w>=10&&h>=8){
@@ -809,6 +827,7 @@ $('fitBtn').onclick=safeRun(async()=>{const r=region();if(r?.locked)throw new Er
 $('fitFontBtn').onclick=safeRun(async()=>{const r=region();if(!r||r.locked||!r.enabled)throw new Error('请启用此区域并取消锁定。');await runJob('fit',{region_id:selectedId,font_ids:[r.font_id]});});
 $('previewBtn').onclick=safeRun(()=>{previewAutoShow=true;return updatePreview();});
 $('cancelBtn').onclick=safeRun(async()=>{await api('/api/cancel',{});$('jobMessage').textContent='正在取消，请等待当前步骤结束…';});
+$('brushBtn').onclick=()=>toggleDrawingTool('brush');
 $('drawBtn').onclick=()=>toggleDrawingTool('add');
 $('areaScanBtn').onclick=()=>toggleDrawingTool('scan');
 $('selectBtn').onclick=()=>{if(busy)return;cancelCanvasPointer();drawingTool=null;editingBox=false;showPanel('inspector','textEditPanel');updateBoxButton();drawOverlay();updateCanvasHint();};
@@ -826,6 +845,7 @@ function undoRedo(reverse=false){
   const from=reverse?redo:undo,to=reverse?undo:redo;if(!from.length)return;
   pushHistory(to,historySnapshot());const snapshot=from.pop();
   page().regions=clone(snapshot.regions);
+  page().retouch_strokes=clone(snapshot.retouch_strokes||[]);
   selectedId=page().regions.some(r=>r.id===snapshot.selectedId)?snapshot.selectedId:null;
   selectedIds=(snapshot.selectedIds||[selectedId]).filter(id=>page().regions.some(r=>r.id===id));
   markDirty();renderRegions();renderInspector();setBusy(false);
@@ -924,7 +944,7 @@ function renderWorkspaceList() {
         const boot=await refreshProjects();
         if(!project&&boot.projects.length)await loadProject(restoring?item.id:boot.projects[0].id);
         workspaceData=await api('/api/workspaces',{});renderWorkspaceList();toast(restoring?'工作区已恢复':'工作区已移入回收站');
-      }catch(e){$('workspaceError').textContent=e.message;$('workspaceError').hidden=false;}finally{setBusy(false);if(page()?.regions.length)updatePreview().catch(e=>toast(e.message,true));}
+      }catch(e){$('workspaceError').textContent=e.message;$('workspaceError').hidden=false;}finally{setBusy(false);if(page()?.regions.length||page()?.retouch_strokes?.length)updatePreview().catch(e=>toast(e.message,true));}
     });
     row.append(info,button);$('workspaceList').append(row);
   }

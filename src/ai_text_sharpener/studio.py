@@ -28,6 +28,7 @@ import resvg_py
 from PIL import Image, ImageFilter
 
 from .area_scan import conflicts, rescan_area, scan_target
+from .retouch import validate_strokes
 from .colors import recover_colors
 from .alignment import align_page
 from .style_consistency import normalize_page
@@ -608,6 +609,7 @@ class Handler(BaseHTTPRequestHandler):
                     if page is None:
                         raise ValueError("页面不存在。")
                     page["regions"] = data["regions"]
+                page["retouch_strokes"] = data.get("retouch_strokes", page.get("retouch_strokes", []))
                 svg = compose_page(self.app.store.directory(project["id"]), page)
                 self.send_data({"svg": svg, "regions": [
                     {"id": r["id"], "ink_width": r.get("ink_width", 0), "ink_height": r.get("ink_height", 0)}
@@ -623,6 +625,11 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError("不能通过保存更改页面结构。")
                     for page, changed in zip(project["pages"], incoming):
                         validate_regions(changed["regions"], page["width"], page["height"])
+                        strokes = changed.get("retouch_strokes", page.get("retouch_strokes", []))
+                        validate_strokes(strokes, page["width"], page["height"])
+                        if page.get("retouch_strokes", []) != strokes:
+                            page["render_revision"] = -1
+                        page["retouch_strokes"] = strokes
                         if page["regions"] != changed["regions"]:
                             page["render_revision"] = -1
                         page["regions"] = changed["regions"]

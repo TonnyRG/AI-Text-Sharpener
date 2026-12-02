@@ -143,8 +143,7 @@ def test_inline_preview_and_export_keep_one_region_and_the_editable_source(tmp_p
     with zipfile.ZipFile(pptx) as package:
         assert package.read('ppt/media/image_vector_1.svg') == preview.encode()
         assert package.read('ppt/media/image1.png') == preview_png
-        notes = etree.fromstring(package.read('ppt/notesSlides/notesSlide1.xml'))
-        assert source in notes.xpath('.//*[local-name()="t"]/text()')
+        assert not any(name.startswith("ppt/notesSlides/") for name in package.namelist())
     store.save(project)
     [saved] = store.load(project['id'])['pages'][0]['regions']
     assert saved['text'] == source and saved['kind'] == 'text'

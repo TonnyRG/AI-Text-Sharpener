@@ -158,3 +158,7 @@ systemctl --user restart ai-text-sharpener.service
 自动文字拟合若得分低于 0.35 或明显超出原字范围，会保留原图；该限制不阻止手动改字、移动或放大。旧版项目导出也会过滤失败的自动拟合。已有项目可以直接手动指定公式区域，无需重新扫描。
 
 实现来源：[Pix2Text MFD](https://huggingface.co/breezedeus/pix2text-mfd-1.5)、[RapidLaTeXOCR](https://github.com/RapidAI/RapidLaTeXOCR)、[MathJax](https://github.com/mathjax/MathJax-src)。安装时固定版本与模型哈希；模型不随源码打包。MFD 模型卡标注 MIT，ONNX 元数据同时带有 Ultralytics AGPL-3.0 信息，二者不一致已记录，重新分发模型前需另行核实。MathJax 与 RapidLaTeXOCR 的许可文件保留在安装目录。
+
+**擦除笔刷**　点击画布上方「擦除笔刷」，设置直径后涂抹背景残影，松开鼠标更新预览。每笔支持 Ctrl+Z 撤销、Ctrl+Y 重做，笔画随工作区保存并用于导出。适合小范围背景修复，复杂纹理需结合预览调整笔刷范围。
+
+**PPT 备注**　新导入的 PPT 会保存原文件，导出时逐页复制原备注及其格式、链接。没有备注的页面保持无备注。旧工作区若导入时未保存原 PPT，需要重新导入原文件才能恢复备注。

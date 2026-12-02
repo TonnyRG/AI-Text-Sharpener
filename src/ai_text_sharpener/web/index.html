@@ -38,7 +38,7 @@
     </div>
     <div id="editor" class="editor" hidden>
       <div class="viewbar">
-        <div class="canvas-tools" role="group" aria-label="画布编辑工具"><button id="selectBtn" class="active" aria-pressed="true" title="空白处拖动框选；框内移动、四角缩放、圆点旋转；点击空白取消选择">选择 / 移动</button><button id="drawBtn" aria-pressed="false" title="在原图上框选要重绘的文字">＋ 添加文字</button><button id="areaScanBtn" aria-pressed="false" title="在原图上拖出要重新识别的范围">框选识别</button></div>
+        <div class="canvas-tools" role="group" aria-label="画布编辑工具"><button id="selectBtn" class="active" aria-pressed="true" title="空白处拖动框选；框内移动、四角缩放、圆点旋转；点击空白取消选择">选择 / 移动</button><button id="drawBtn" aria-pressed="false" title="在原图上框选要重绘的文字">＋ 添加文字</button><button id="areaScanBtn" aria-pressed="false" title="在原图上拖出要重新识别的范围">框选识别</button><button id="brushBtn" aria-pressed="false" title="涂抹背景残影，松开修复，Ctrl+Z 撤销">擦除笔刷</button><label title="笔刷直径（原图像素）">笔刷 <input id="brushSize" type="number" min="2" max="200" step="2" value="24" style="width:58px" aria-label="笔刷直径"></label></div>
         <div class="view-tools"><div class="segmented" id="viewModes" role="group" aria-label="画布视图"><button data-mode="original" class="active">原图</button><button data-mode="result">重绘</button></div><button id="peekBtn" title="按住查看原图，松开返回；也可用键盘空格或回车" disabled>按住看原图</button></div>
       </div>
       <div id="viewport" class="viewport"><div id="sheet" class="sheet"><img id="sourceImage" alt="原始图片" draggable="false"><img id="resultImage" alt="文字重绘结果" draggable="false" hidden><div id="liveResult" aria-label="实时重绘结果" hidden></div><svg id="overlay" aria-label="文字区域画布"></svg></div></div>
