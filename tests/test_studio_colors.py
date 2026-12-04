@@ -1,5 +1,6 @@
 """Color rendering, recovery, and explicit source preservation regressions."""
 from copy import deepcopy
+from pptx_assertions import assert_vector_page
 import io
 
 import numpy as np
@@ -99,9 +100,10 @@ def test_png_svg_and_pptx_share_multicolor_outlines(sample,tmp_path):
     assert np.array_equal(np.asarray(Image.open(io.BytesIO(png))),np.asarray(Image.open(io.BytesIO(resvg_py.svg_to_bytes(svg_string=svg)))))
     target=export_pages(d,p,scope='all',format='pptx')
     with zipfile.ZipFile(target) as z:
-        vectors=[n for n in z.namelist() if n.endswith('.svg')]
-        assert len(vectors)==1
-        for run in r['color_runs']:assert run['color'].encode() in z.read(vectors[0])
+        slide = assert_vector_page(z,1,svg)
+        colors = slide.xpath('//*[local-name()="spPr"]/*[local-name()="solidFill"]/*/@val')
+        for run in r['color_runs']:
+            assert run['color'].lstrip('#').upper() in colors
 
 
 def test_color_job_preserves_manual_locked_and_disabled_regions_and_revision(sample,tmp_path):

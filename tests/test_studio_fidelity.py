@@ -1,4 +1,5 @@
 """Real rendering and persistence regression tests; no OCR download required."""
+from pptx_assertions import assert_vector_page
 import io
 import json
 import threading
@@ -14,7 +15,7 @@ from lxml import etree
 
 from ai_text_sharpener.fidelity import crop_evidence, erase_regions, fit_region
 from ai_text_sharpener.studio import create_server
-from ai_text_sharpener.studio_project import StudioStore, extract_image_slides, export_vector_pptx, render_page
+from ai_text_sharpener.studio_project import StudioStore, extract_image_slides, export_vector_pptx, render_page, compose_page
 from ai_text_sharpener.style import sample_background_color
 from ai_text_sharpener.erase import soft_erase
 from ai_text_sharpener.detect import TextRegion
@@ -226,9 +227,11 @@ def test_stroke_is_validated_and_preserved_in_svg_and_ppt(tmp_path, fonts):
     region['stroke_width']=.4
     exported=export_vector_pptx(store.directory(project['id']),project)
     with zipfile.ZipFile(exported) as archive:
-        svg=archive.read('ppt/media/image_vector_1.svg').decode()
-        assert 'stroke="currentColor"' in svg
-        assert 'color="#1e1e1e"' in svg
+        svg=compose_page(store.directory(project['id']),page)
+        slide=assert_vector_page(archive,1,svg)
+        lines=slide.xpath('//*[local-name()="spPr"]/*[local-name()="ln"]')
+        assert lines and all(int(line.get('w'))>0 for line in lines)
+        assert all(line.xpath('.//*[local-name()="srgbClr"]/@val') == ['1E1E1E'] for line in lines)
     expected=outline_layout(region['font_id'],region['text'],44,1,.4)
     assert page['regions'][0]['ink_width']==round(expected['width'],2)
 
@@ -258,7 +261,7 @@ def test_fit_blank_region_is_explicit_error(fonts):
         fit_region(np.full((130,700,3),255,np.uint8),region,fonts)
 
 
-def test_vector_export_retains_paths_and_png_fallback(tmp_path, fonts):
+def test_vector_export_uses_native_paths_over_bitmap_background(tmp_path, fonts):
     image, region = sample(fonts)
     store=StudioStore(tmp_path)
     project=store.create("Test")
@@ -266,15 +269,11 @@ def test_vector_export_retains_paths_and_png_fallback(tmp_path, fonts):
     page=project["pages"][0];page["regions"]=[region]
     path=export_vector_pptx(store.directory(project["id"]),project)
     with zipfile.ZipFile(path) as archive:
-        svg=archive.read('ppt/media/image_vector_1.svg').decode()
-        assert '<path ' in svg and '<text' not in svg
-        assert 'data:image/png;base64,' in svg
-        slide=etree.fromstring(archive.read('ppt/slides/slide1.xml'))
-        assert len(slide.xpath('//*[local-name()="svgBlip"]'))==1
+        svg=compose_page(store.directory(project['id']),page)
+        slide=assert_vector_page(archive,1,svg)
+        assert len(slide.xpath('//*[local-name()="custGeom"]'))>0
         assert len(slide.xpath('//*[local-name()="pic"]'))==1
-        assert any(n.endswith('.png') for n in archive.namelist())
-        rel=archive.read('ppt/slides/_rels/slide1.xml.rels').decode()
-        assert 'image_vector_1.svg' in rel
+        assert not any(n.endswith('.svg') for n in archive.namelist())
 
 
 def test_ppt_import_refuses_composed_slide():
@@ -369,7 +368,8 @@ def test_batch_preserves_edits_and_exports_every_page(tmp_path, fonts, monkeypat
         deck = Presentation(path)
         assert len(deck.slides) == 3
         with zipfile.ZipFile(path) as archive:
-            assert all(f'ppt/media/image_vector_{i}.svg' in archive.namelist() for i in range(1,4))
+            for index, page in enumerate(saved['pages'],1):
+                assert_vector_page(archive,index,compose_page(app.store.directory(saved['id']),page))
         assert all(p["render_revision"] == saved["revision"] for p in saved["pages"])
     finally:
         app.executor.shutdown()
@@ -517,7 +517,7 @@ def test_export_scope_format_and_download(tmp_path, fonts, scope, format):
             assert name == ('export.pptx' if scope == 'all' else 'export-page.pptx')
             with zipfile.ZipFile(io.BytesIO(content)) as archive:
                 for index, svg in enumerate(expected, 1):
-                    assert archive.read(f'ppt/media/image_vector_{index}.svg') == svg
+                    assert_vector_page(archive,index,svg)
         else:
             if scope == 'all':
                 assert name == f'export-{format}.zip'

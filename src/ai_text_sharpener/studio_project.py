@@ -17,7 +17,6 @@ from pathlib import Path
 
 import numpy as np
 import resvg_py
-from lxml import etree
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from .ppt_raster import render_pptx_pages
@@ -29,6 +28,7 @@ from .typography import font_catalog, svg_document
 
 from .retouch import retouch_background
 from .notes import copy_notes
+from .ppt_vectors import add_vector_page
 
 MAX_PIXELS = 40_000_000
 
@@ -362,7 +362,7 @@ def export_pages(directory: Path, project: dict, *, scope="all", format="pptx", 
 
 
 def export_vector_pptx(directory: Path, project: dict, progress=None, *, filename="export.pptx") -> Path:
-    """Office SVG picture extension plus lossless PNG fallback.
+    """Native DrawingML text outlines over the repaired bitmap background.
 
     Text is outlined, not editable PowerPoint text. Letterboxing preserves
     aspect ratio for mixed-size pages. All outputs are re-rendered first.
@@ -375,59 +375,24 @@ def export_vector_pptx(directory: Path, project: dict, progress=None, *, filenam
     first = project["pages"][0]
     presentation.slide_width = Inches(13.333)
     presentation.slide_height = int(presentation.slide_width * first["height"] / first["width"])
-    svgs = []
     for index, page in enumerate(project["pages"]):
         if progress:
             progress(f"导出第 {index+1}/{len(project['pages'])} 页", index / len(project["pages"]) * 95)
-        svg, png = render_page(directory, page)
+        svg, _ = render_page(directory, page)
         scale = min(presentation.slide_width / page["width"], presentation.slide_height / page["height"])
         w, h = int(page["width"] * scale), int(page["height"] * scale)
         slide = presentation.slides.add_slide(presentation.slide_layouts[6])
-        slide.shapes.add_picture(io.BytesIO(png), (presentation.slide_width - w) // 2,
-                                 (presentation.slide_height - h) // 2, width=w, height=h)
         if page.get("source_pptx"):
             source_name = page["source_pptx"]
             if not re.fullmatch(r"source-[0-9a-f]{64}\.pptx", source_name):
                 raise ValueError("原始 PPT 文件记录无效。")
             copy_notes((directory / source_name).read_bytes(), page["source_slide"], slide, str(index))
-        svgs.append(svg.encode())
-    raw = io.BytesIO()
-    presentation.save(raw)
-    with zipfile.ZipFile(raw) as archive:
-        parts = {name: archive.read(name) for name in archive.namelist()}
-    rns = "http://schemas.openxmlformats.org/package/2006/relationships"
-    ans = "http://schemas.openxmlformats.org/drawingml/2006/main"
-    ons = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-    sns = "http://schemas.microsoft.com/office/drawing/2016/SVG/main"
-    for idx, svg in enumerate(svgs, 1):
-        media = f"image_vector_{idx}.svg"
-        parts[f"ppt/media/{media}"] = svg
-        relpath = f"ppt/slides/_rels/slide{idx}.xml.rels"
-        rels = etree.fromstring(parts[relpath])
-        used = {r.attrib["Id"] for r in rels}
-        n = 1
-        while f"rId{n}" in used:
-            n += 1
-        rid = f"rId{n}"
-        etree.SubElement(rels, f"{{{rns}}}Relationship", Id=rid, Type=ons + "/image", Target=f"../media/{media}")
-        parts[relpath] = etree.tostring(rels, xml_declaration=True, encoding="UTF-8", standalone=True)
-        slidepath = f"ppt/slides/slide{idx}.xml"
-        slide = etree.fromstring(parts[slidepath])
-        blip = slide.find(f".//{{{ans}}}blip")
-        extlist = etree.SubElement(blip, f"{{{ans}}}extLst")
-        ext = etree.SubElement(extlist, f"{{{ans}}}ext", uri="{96DAC541-7B7A-43D3-8B79-37D633B846F1}")
-        etree.SubElement(ext, f"{{{sns}}}svgBlip", {f"{{{ons}}}embed": rid}, nsmap={"asvg": sns})
-        parts[slidepath] = etree.tostring(slide, xml_declaration=True, encoding="UTF-8", standalone=True)
-    types = etree.fromstring(parts["[Content_Types].xml"])
-    tns = "http://schemas.openxmlformats.org/package/2006/content-types"
-    etree.SubElement(types, f"{{{tns}}}Default", Extension="svg", ContentType="image/svg+xml")
-    parts["[Content_Types].xml"] = etree.tostring(types, xml_declaration=True, encoding="UTF-8", standalone=True)
+        add_vector_page(slide, svg, page, (presentation.slide_width - w) // 2,
+                        (presentation.slide_height - h) // 2, w, h)
     if progress:
         progress("正在打包 PPTX…", 98)
     target = directory / filename
     temp = target.with_suffix(".tmp")
-    with zipfile.ZipFile(temp, "w", zipfile.ZIP_DEFLATED) as archive:
-        for name, content in parts.items():
-            archive.writestr(name, content)
+    presentation.save(temp)
     os.replace(temp, target)
     return target

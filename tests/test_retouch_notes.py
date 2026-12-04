@@ -1,3 +1,4 @@
+from pptx_assertions import assert_vector_page
 import io
 import zipfile
 import numpy as np
@@ -58,8 +59,7 @@ def test_brush_preview_persists_and_matches_export(tmp_path):
     assert np.asarray(Image.open(io.BytesIO(png)))[50,50,:3].min()>230
     output=export_vector_pptx(directory,project)
     with zipfile.ZipFile(output) as package:
-        assert package.read('ppt/media/image1.png')==png
-        assert package.read('ppt/media/image_vector_1.svg')==svg.encode()
+        assert_vector_page(package, 1, svg)
     page['retouch_strokes']=[]
     _,png=render_page(directory,page)
     assert np.array_equal(np.asarray(Image.open(io.BytesIO(png)).convert('RGB')),image)

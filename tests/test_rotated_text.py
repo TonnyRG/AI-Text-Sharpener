@@ -1,4 +1,5 @@
 """Rotation must agree across source fitting, erasure, vector output and persistence."""
+from pptx_assertions import assert_vector_page
 import io
 import math
 import zipfile
@@ -67,8 +68,7 @@ def test_export_rotates_outline_and_preserves_source_parameters(tmp_path):
     assert 'rotate(90 ' in svg and '<path ' in svg
     path=export_vector_pptx(store.directory(project['id']),project)
     with zipfile.ZipFile(path) as package:
-        exported=package.read('ppt/media/image_vector_1.svg').decode()
-        assert 'rotate(90 ' in exported
+        assert_vector_page(package, 1, svg)
     rendered=np.asarray(Image.open(io.BytesIO(resvg_py.svg_to_bytes(svg_string=svg))).convert('RGB'))
     assert np.mean(np.abs(rendered.astype(float)-image))<.3
     store.save(project);saved=store.load(project['id'])['pages'][0]['regions'][0]

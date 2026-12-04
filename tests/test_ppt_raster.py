@@ -212,8 +212,8 @@ def test_studio_vector_ppt_export_can_be_imported_again(tmp_path):
     }]
     exported = export_vector_pptx(store.directory(project["id"]), project)
     with zipfile.ZipFile(exported) as package:
-        assert b"svgBlip" in package.read("ppt/slides/slide1.xml")
-        assert b"<path " in package.read("ppt/media/image_vector_1.svg")
+        xml = package.read("ppt/slides/slide1.xml")
+        assert b"a:custGeom" in xml and b"svgBlip" not in xml
     pages = image_inputs(exported.read_bytes(), exported.name)
     assert len(pages) == 1
     image = pages[0][1]

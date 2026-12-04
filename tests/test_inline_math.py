@@ -1,4 +1,5 @@
 """Explicit LaTeX inside one editable ordinary text region, from preview to export."""
+from pptx_assertions import assert_vector_page
 import io
 import math
 import zipfile
@@ -141,8 +142,7 @@ def test_inline_preview_and_export_keep_one_region_and_the_editable_source(tmp_p
     _, preview_png = render_page(directory, page)
     pptx = export_pages(directory, project, format='pptx')
     with zipfile.ZipFile(pptx) as package:
-        assert package.read('ppt/media/image_vector_1.svg') == preview.encode()
-        assert package.read('ppt/media/image1.png') == preview_png
+        assert_vector_page(package, 1, preview)
         assert not any(name.startswith("ppt/notesSlides/") for name in package.namelist())
     store.save(project)
     [saved] = store.load(project['id'])['pages'][0]['regions']
