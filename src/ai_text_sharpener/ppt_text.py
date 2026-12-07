@@ -1,11 +1,14 @@
 """Editable DrawingML text over the compositor's exact repaired background.
 
-Only user-authored math stays outlined. Text is emitted as real runs, never as
+Complex math stays outlined; simple inline labels flow as native scripts.
+Text is emitted as real runs, never as
 invisible text under duplicate visible outlines. Fonts are referenced by name.
 """
 from functools import lru_cache
 from html import escape
 import math
+import re
+import unicodedata
 
 import numpy as np
 from PIL import Image
@@ -15,10 +18,10 @@ from pptx.enum.text import MSO_AUTO_SIZE, MSO_ANCHOR, PP_ALIGN
 from pptx.oxml.xmlchemy import OxmlElement
 
 from .colors import region_layout
-from .inline_math import region_has_inline_math
+from .inline_math import region_has_inline_math, split_inline_math
 from .ppt_vectors import add_vector_page
 from .rich_text import FIELDS, has_styles
-from .typography import _tt, font_catalog, render_mask, supports, svg_document
+from .typography import _tt, _text_layout, font_catalog, render_mask, supports, svg_document
 
 
 def element(tag, parent, **attrs):
@@ -150,13 +153,84 @@ def text_pieces(region, layout):
     return result
 
 
-def _textbox(slide, region, layout, piece, styles, left, top, scale):
+def native_inline_label(region, styles):
+    """Flow explicit roman labels such as EC_{50} with editable prose.
+
+    Deliberately narrow: complex math and standalone formulas retain their
+    exact vector rendering. Never guess that arbitrary TeX is plain text.
+    """
+    if not region_has_inline_math(region):
+        return None
+    spans = split_inline_math(region['text'])
+    if not any(s.kind == 'text' and s.value.strip() for s in spans):
+        return None
+    chars, formatted = [], []
+    for span in spans:
+        if span.kind == 'text':
+            chars.extend(span.value)
+            formatted.extend(styles[span.start:span.end])
+            continue
+        match = re.fullmatch(r'\s*\\mathrm\s*\{\s*([A-Za-z0-9]+)\s*\}\s*([_^])\s*'
+                             r'(?:\{\s*([A-Za-z0-9+\-]+)\s*\}|([A-Za-z0-9]))\s*', span.value)
+        if match is None:
+            return None
+        # Match the compositor's local-math style selection and color rules.
+        base = {key: region.get(key, 0) for key in FIELDS}
+        base['color'] = styles[span.start]['color']
+        style = next((s for s in styles[span.start:span.end]
+                      if any(s[k] != base[k] for k in FIELDS)), base)
+        color = next((r['color'] for r in region.get('color_runs', [])
+                      if r['start'] < span.end and r['end'] > span.start), base['color']) \
+                if region.get('color_mode') == 'multi' and region.get('color_text') == region['text'] else base['color']
+        head, script = match[1], match[3] or match[4]
+        if font_info(style['font_id'])['italic'] or not supports(style['font_id'], head + script):
+            return None
+        chars.extend(head + script)
+        formatted.extend([dict(style, color=color)] * len(head))
+        # Office applies its native script-size reduction from baseline;
+        # shrinking sz as well would make the subscript doubly small.
+        formatted.extend([dict(style, color=color,
+                               baseline=-25000 if match[2] == '_' else 30000)] * len(script))
+    return ''.join(chars), formatted
+
+
+def fit_native_label(native, layout):
+    """Estimate a flowing line's scale from its original advance.
+
+    Office's auto-fit may wrap even nowrap script runs. Measure native glyphs
+    instead, approximating its script reduction and Asian/Latin boundary spacing.
+    """
+    text, styles = native
+    width = 0
+    start = 0
+    while start < len(text):
+        end = start + 1
+        while end < len(text) and styles[end] == styles[start]:
+            end += 1
+        style = styles[start]
+        fid = editable_weight(style['font_id'], text[start:end], style['font_size'], style['stroke_width'])
+        size = style['font_size'] * (.58 if style.get('baseline') else 1)
+        width += _text_layout(fid, text[start:end], size, style['letter_spacing'], 0, ())['advance']
+        if end < len(text):
+            width += style['letter_spacing']
+        start = end
+    for i in range(1, len(text)):
+        a, b = text[i-1], text[i]
+        if (a.isalnum() and b.isalnum()
+                and (unicodedata.east_asian_width(a) in 'WF') != (unicodedata.east_asian_width(b) in 'WF')):
+            width += max(styles[i-1]['font_size'], styles[i]['font_size']) / 4
+    factor = min(1, max(layout['width'], layout['advance']) / max(width, 1))
+    return text, [dict(s, font_size=s['font_size'] * factor,
+                       letter_spacing=s['letter_spacing'] * factor) for s in styles]
+
+
+def _textbox(slide, region, layout, piece, styles, left, top, scale, native=None):
     start, end = piece['start'], piece['end']
-    text = region['text'][start:end]
+    text = native[0] if native else region['text'][start:end]
     if not text.strip():
         return
     part = piece['layout']
-    chosen = styles[start:end]
+    chosen = native[1] if native else styles[start:end]
     ascent = max(font_info(s['font_id'])['ascent'] * s['font_size'] for s in chosen)
     descent = max(font_info(s['font_id'])['descent'] * s['font_size'] for s in chosen)
     # Studio coordinates refer to visible ink. Office frames start at the font
@@ -209,6 +283,8 @@ def _textbox(slide, region, layout, piece, styles, left, top, scale):
         props.set('kern', '0')
         props.set('lang', 'zh-CN')
         props.set('altLang', 'en-US')
+        if 'baseline' in style:
+            props.set('baseline', str(style['baseline']))
         # Explicit East Asian / complex-script faces prevent theme substitution.
         element('a:ea', props, typeface=face['family'])
         element('a:cs', props, typeface=face['family'])
@@ -232,6 +308,12 @@ def add_editable_page(slide, svg, page, left, top, width, height):
             return False  # Unopened legacy projects still use their vector math.
         layout = region_layout(region)
         styles = character_styles(region)
+        native = native_inline_label(region, styles)
+        if native:
+            native = fit_native_label(native, layout)
+            piece = dict(start=0, end=len(region['text']), x=0, y=0, layout=layout)
+            _textbox(slide, region, layout, piece, styles, left, top, scale, native=native)
+            return True
         for piece in text_pieces(region, layout):
             if piece['kind'] == 'text':
                 _textbox(slide, region, layout, piece, styles, left, top, scale)

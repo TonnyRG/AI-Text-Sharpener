@@ -220,3 +220,57 @@ def test_libreoffice_thickened_text_uses_real_weight_and_recovers_ink(tmp_path):
     previous=abs(areas['old']/areas['outlines']-1)
     improved=abs(areas['editable']/areas['outlines']-1)
     assert previous>.15 and improved<.15 and improved<previous/2,areas
+
+
+@pytest.mark.parametrize('label,plain,baseline',[(r'\mathrm {EC}_{50}','EC50',-25000),(r'\mathrm{IC}_5','IC5',-25000),(r'\mathrm{cm}^{2}','cm2',30000)])
+def test_inline_roman_scripts_flow_in_one_editable_box(tmp_path,monkeypatch,label,plain,baseline):
+    from ai_text_sharpener.ppt_text import native_inline_label,character_styles
+    monkeypatch.setattr(formula,'formula_layout',lambda *args:dict(body='<path d="M0 0H25V20H0Z"/>',width=25,height=20,baseline=16,left=0,advance=27))
+    outline_layout.cache_clear()
+    try:
+        text='Before \\['+label+'\\] after'
+        r=region(text,text_format='inline_math',rotation=15)
+        r.update(style_text=text,style_runs=[dict(start=7,end=len(text)-6,font_size=44)],
+                 color_mode='multi',color_text=text,color_runs=[dict(start=7,end=len(text)-6,color='#ff0000')])
+        store,p=project_at(tmp_path,[r]);d=Presentation(export_pages(store.directory(p['id']),p,text_mode='editable'))
+        boxes=textboxes(d.slides[0]);assert len(boxes)==1
+        assert boxes[0].text=='Before '+plain+' after' and boxes[0].rotation==15
+        scripts=[run for run in boxes[0].text_frame.paragraphs[0].runs if run._r.xpath('./a:rPr/@baseline')]
+        assert len(scripts)==1 and scripts[0]._r.xpath('./a:rPr/@baseline')==[str(baseline)]
+        assert str(scripts[0].font.color.rgb)=='FF0000'
+        assert not d.slides[0]._element.xpath('.//a:custGeom')
+        for run in boxes[0].text_frame.paragraphs[0].runs:
+            if plain.rstrip('0123456789') in run.text:
+                assert run.font.size==scripts[0].font.size  # Office shrinks scripts itself.
+    finally:outline_layout.cache_clear()
+
+
+@pytest.mark.parametrize('text,authored',[(r'\[\mathrm{EC}_{50}\]',True),
+    (r'Before \[\frac{a}{b}\] after',True),(r'Before \[\mathrm{EC}_{50}^{2}\] after',True),
+    (r'Before \[\mathrm{EC}_{50}\] after',False),
+    (r'Before \[\mathrm{EC}_{50}\] and \[\sqrt{x}\]',True)])
+def test_unsupported_or_standalone_math_keeps_vector_path(text,authored):
+    from ai_text_sharpener.ppt_text import native_inline_label,character_styles
+    r=region(text,text_format='inline_math' if authored else 'plain')
+    assert native_inline_label(r,character_styles(r)) is None
+
+
+@pytest.mark.skipif(not all(shutil.which(x) for x in ['libreoffice','pdftotext']), reason='Office renderer required')
+def test_libreoffice_inline_subscript_has_no_overlap_with_neighbouring_text(tmp_path):
+    from lxml import etree
+    r=region(r'Before \[\mathrm{EC}_{50}\] after',text_format='inline_math')
+    store,p=project_at(tmp_path/'data',[r]);p['pages']=p['pages'][:1]
+    output=export_pages(store.directory(p['id']),p,text_mode='editable')
+    target=tmp_path/'inline.pptx';target.write_bytes(output.read_bytes())
+    result=subprocess.run(['libreoffice','-env:UserInstallation='+(tmp_path/'profile').as_uri(),
+                           '--headless','--convert-to','pdf','--outdir',str(tmp_path),str(target)],capture_output=True,timeout=60)
+    assert result.returncode==0 and target.with_suffix('.pdf').exists(),result.stderr
+    xml=subprocess.check_output(['pdftotext','-bbox',str(target.with_suffix('.pdf')),'-'])
+    words={''.join(w.itertext()):w.attrib for w in etree.fromstring(xml).xpath('//*[local-name()="word"]')}
+    assert {'Before','EC','50','after'}<=words.keys(),words
+    for left,right in [('Before','EC'),('EC','50'),('50','after')]:
+        assert float(words[left]['xMax'])<=float(words[right]['xMin'])+1,words
+    normal=words['EC'];sub=words['50']
+    assert float(sub['yMin'])>float(normal['yMin'])
+    ratio=(float(sub['yMax'])-float(sub['yMin']))/(float(normal['yMax'])-float(normal['yMin']))
+    assert .5<ratio<.8,ratio
