@@ -17,7 +17,7 @@ const implementation=[
   between('function historySnapshot()', 'function rememberJobChanges('),
   between('function setSelection(ids)', 'function fontOptions('),
   between('async function applyBatchStyle(', "$('selectSimilarStyleBtn').onclick="),
-  between('function undoRedo(', "$('undoBtn').onclick="),
+  between('async function undoRedo(', "$('undoBtn').onclick="),
   between("const batchFields=", 'function batchFontOptions('),
   between("for(const [id,key] of batchFields)$(id).addEventListener(", "$('batchFontSearch').oninput="),
   between("$('applyBatchRotationBtn').onclick=", "for(const button of $('batchAlignment').querySelectorAll('button'))button.onclick="),
@@ -72,9 +72,9 @@ test('default zero applies to selected text and formulas once; one undo restores
   assert.equal(h.context.undo.length,1);assert.equal(h.calls.dirty,1);
   for(let i=0;i<after.length;i++)for(const key of ['x','y','bbox','source_rotation','source_quad','font_size','letter_spacing'])
     assert.deepEqual(after[i][key],before[i][key],`${key} must stay unchanged`);
-  h.context.undoRedo();assert.deepEqual(h.context.page().regions,before);
+  await h.context.undoRedo();assert.deepEqual(h.context.page().regions,before);
   assert.equal(h.context.undo.length,0);assert.equal(h.context.redo.length,1);
-  h.context.undoRedo(true);assert.deepEqual(h.context.page().regions,after);
+  await h.context.undoRedo(true);assert.deepEqual(h.context.page().regions,after);
 });
 
 test('typing a decimal angle does not mutate text; Enter applies the exact target',async()=>{

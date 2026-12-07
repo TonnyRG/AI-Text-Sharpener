@@ -105,7 +105,30 @@ class StudioStore:
         self.save(result)
         return result
 
-    def add_images(self, project, images):
+    def reorder_pages(self, project_id, page_ids, revision):
+        project = self.load(project_id)
+        if revision != project['revision']:
+            raise RuntimeError('另一个窗口已修改项目，请刷新后继续。')
+        current = [p['id'] for p in project['pages']]
+        if (not isinstance(page_ids, list) or any(not isinstance(i, str) for i in page_ids)
+                or len(page_ids) != len(current) or len(set(page_ids)) != len(current)
+                or set(page_ids) != set(current)):
+            raise ValueError('页面顺序必须包含全部页面，且不能重复。')
+        if page_ids != current:
+            pages = {p['id']: p for p in project['pages']}
+            project['pages'] = [pages[i] for i in page_ids]
+            project['revision'] += 1
+            self.save(project)
+        return project
+
+    def add_images(self, project, images, *, after_page_id=None):
+        index = len(project['pages'])
+        if after_page_id is not None:
+            ids = [p['id'] for p in project['pages']]
+            if after_page_id not in ids:
+                raise ValueError('插入位置的页面不存在，请刷新后重试。')
+            index = ids.index(after_page_id) + 1
+        added = []
         for name, image in images:
             source_pptx = image.info.get("source_pptx")
             source_index = image.info.get("source_slide")
@@ -123,9 +146,10 @@ class StudioStore:
                 if not source_path.exists():
                     source_path.write_bytes(source_pptx)
                 metadata = {"source_pptx": source_name, "source_slide": source_index}
-            project["pages"].append({**metadata,"id": page_id, "name": name[:160],
+            added.append({**metadata,"id": page_id, "name": name[:160],
                                      "width": image.width, "height": image.height,
                                      "regions": [], "status": "new", "render_revision": -1})
+        project['pages'][index:index] = added
         project["revision"] += 1
         self.save(project)
         return project

@@ -538,11 +538,11 @@ class Handler(BaseHTTPRequestHandler):
         try:
             url = urlparse(self.path)
             query = {k: v[0] for k, v in parse_qs(url.query).items()}
-            if url.path in {"/", "/app.js", "/canvas-geometry.js", "/review.js", "/color-runs.js", "/text-styles.js", "/batch-style.js", "/app.css", "/icon.svg"}:
+            if url.path in {"/", "/app.js", "/canvas-geometry.js", "/review.js", "/color-runs.js", "/text-styles.js", "/batch-style.js", "/page-order.js", "/app.css", "/icon.svg"}:
                 name = "index.html" if url.path == "/" else url.path[1:]
                 mime = {"index.html": "text/html; charset=utf-8", "app.js": "text/javascript; charset=utf-8",
                         "canvas-geometry.js": "text/javascript; charset=utf-8", "review.js": "text/javascript; charset=utf-8", "color-runs.js": "text/javascript; charset=utf-8",
-                        "text-styles.js": "text/javascript; charset=utf-8", "batch-style.js": "text/javascript; charset=utf-8", "app.css": "text/css; charset=utf-8", "icon.svg": "image/svg+xml"}[name]
+                        "text-styles.js": "text/javascript; charset=utf-8", "batch-style.js": "text/javascript; charset=utf-8", "page-order.js": "text/javascript; charset=utf-8", "app.css": "text/css; charset=utf-8", "icon.svg": "image/svg+xml"}[name]
                 self.send_data((WEB / name).read_bytes(), mime)
             elif url.path == "/api/boot":
                 self.send_data({"token": self.app.token, "version": "0.4.0", "projects": self.app.store.listing(),
@@ -583,11 +583,16 @@ class Handler(BaseHTTPRequestHandler):
                 with self.app.lock:
                     self.app.ensure_idle()
                     filename = Path(unquote(self.headers.get("X-Filename", "image.png"))).name
-                    images = image_inputs(raw, filename)
                     query = parse_qs(urlparse(self.path).query)
                     existing = query.get("project", [None])[0]
-                    project = self.app.store.load(existing) if existing else self.app.store.create(Path(filename).stem)
-                    self.send_data(self.app.store.add_images(project, images))
+                    project = self.app.store.load(existing) if existing else None
+                    if existing and 'revision' in query and int(query['revision'][0]) != project['revision']:
+                        raise RuntimeError('另一个窗口已修改项目，请刷新后继续。')
+                    images = image_inputs(raw, filename)
+                    if project is None:
+                        project = self.app.store.create(Path(filename).stem)
+                    self.send_data(self.app.store.add_images(project, images,
+                        after_page_id=query.get('after_page', [None])[0]))
                 return
             data = json.loads(raw)
             if path == "/api/workspaces":
@@ -603,6 +608,10 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_data({"ok": True})
             elif path == "/api/folders":
                 self.send_data(directory_contents(data.get("path") or default_export_directory(self.app.store.root)))
+            elif path == '/api/pages/reorder':
+                with self.app.lock:
+                    self.app.ensure_idle()
+                    self.send_data(self.app.store.reorder_pages(data['project_id'], data.get('page_ids'), data.get('revision')))
             elif path == "/api/demo":
                 with self.app.lock:
                     self.app.ensure_idle()
