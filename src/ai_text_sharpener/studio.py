@@ -608,6 +608,11 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_data({"ok": True})
             elif path == "/api/folders":
                 self.send_data(directory_contents(data.get("path") or default_export_directory(self.app.store.root)))
+            elif path in {'/api/pages/delete', '/api/pages/restore'}:
+                with self.app.lock:
+                    self.app.ensure_idle()
+                    self.send_data(self.app.store.set_page_deleted(data['project_id'], data.get('page_id'),
+                        data.get('revision'), deleted=path.endswith('/delete')))
             elif path == '/api/pages/reorder':
                 with self.app.lock:
                     self.app.ensure_idle()

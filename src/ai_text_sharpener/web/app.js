@@ -213,6 +213,7 @@ function updatePageOrderControls(){
   const index=project?.pages.findIndex(p=>p.id===pageId)??-1;
   $('pageUpBtn').disabled=busy||index<=0;
   $('pageDownBtn').disabled=busy||index<0||index===project.pages.length-1;
+  $('deletePageBtn').disabled=busy||index<0;
 }
 async function selectPage(id){
   if(busy||!project?.pages.some(p=>p.id===id))return;
@@ -241,6 +242,11 @@ function renderPageList(){
     const label=document.createElement('span');label.textContent=`${index+1}. ${item.name} · ${pageStatusLabel(item)}`;
     button.append(img,label);button.onclick=safeRun(()=>selectPage(item.id));
     button.onkeydown=event=>{
+      if(['Delete','Backspace'].includes(event.key)&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
+        event.preventDefault();event.stopPropagation();
+        if(!event.repeat&&!event.isComposing)safeRun(()=>setPageDeleted(item.id,true))();
+        return;
+      }
       if(!['ArrowUp','ArrowDown'].includes(event.key))return;
       event.preventDefault();event.stopPropagation();
       const direction=event.key==='ArrowUp'?-1:1;
@@ -298,6 +304,34 @@ async function movePageStep(id,direction){
   if(!project||busy)return;
   return reorderPages(PageOrder.step(project.pages.map(p=>p.id),id,direction));
 }
+async function setPageDeleted(id,deleted,{record=true}={}){
+  if(busy||pointer||!project)return false;
+  const index=project.pages.findIndex(p=>p.id===id);
+  if(deleted&&index<0)return false;
+  setBusy(true);
+  try{
+    await flush();
+    const saved=await api(`/api/pages/${deleted?'delete':'restore'}`,{project_id:project.id,page_id:id,revision:project.revision});
+    resetPreview();project=saved;
+    if(!deleted)pageId=id;
+    else if(pageId===id)pageId=project.pages[Math.min(index,project.pages.length-1)]?.id;
+    selectedId=null;selectedIds=[];drawingTool=null;editingBox=false;bindHistory();
+    // Ordering snapshots refer to the old set of pages; keep text/deletion history.
+    for(const h of pageHistories.values())for(const stack of [h.undo,h.redo]){
+      const keep=stack.filter(entry=>entry.type!=='page_order');stack.splice(0,stack.length,...keep);
+    }
+    if(record){pushHistory(undo,{type:'page_delete',page_id:id,deleted:!deleted});redo.length=0;}
+    mode=page()?.render_revision>=0?'result':'original';
+    previewAutoShow=!!(page()?.regions.length||page()?.retouch_strokes?.length);
+    renderProject();$('saveState').textContent='已保存';
+    const option=$('projectSelect').selectedOptions?.[0];
+    if(option)option.textContent=`${project.name} · ${project.pages.length} 页`;
+    if($('reviewDialog').open)renderReviewList();
+    $('pages').querySelector(`[data-page-id="${pageId}"]`)?.focus();
+    return true;
+  }finally{setBusy(false);}
+}
+$('deletePageBtn').onclick=safeRun(async()=>{if(await setPageDeleted(pageId,true))toast('已删除页面，可按 Ctrl+Z 撤销');});
 $('pageUpBtn').onclick=safeRun(()=>movePageStep(pageId,-1));
 $('pageDownBtn').onclick=safeRun(()=>movePageStep(pageId,1));
 function pageGapTarget(event){
@@ -949,14 +983,20 @@ function deleteSelection(){
 }
 $('deleteRegion').onclick=deleteSelection;$('deleteSelected').onclick=deleteSelection;
 async function undoRedo(reverse=false){
-  if(!page()||busy||pointer)return;
+  if(!project||busy||pointer)return;
   editGroup=null;
   const from=reverse?redo:undo,to=reverse?undo:redo;if(!from.length)return;
+  if(from.at(-1).type==='page_delete'){
+    const snapshot=from.at(-1);
+    if(!await setPageDeleted(snapshot.page_id,snapshot.deleted,{record:false}))return;
+    from.pop();pushHistory(reverse?undo:redo,{...snapshot,deleted:!snapshot.deleted});setBusy(false);return;
+  }
   if(from.at(-1).type==='page_order'){
     const current=project.pages.map(p=>p.id),snapshot=from.at(-1);
     await reorderPages(snapshot.page_ids,{record:false});
     from.pop();pushHistory(to,{type:'page_order',page_ids:current});setBusy(false);return;
   }
+  if(!page())return;
   pushHistory(to,historySnapshot());const snapshot=from.pop();
   page().regions=clone(snapshot.regions);
   page().retouch_strokes=clone(snapshot.retouch_strokes||[]);
@@ -1080,7 +1120,7 @@ document.addEventListener('keydown',e=>{
   const target=e.target;
   if((target.closest?.('dialog')&&!target.closest?.('#reviewDialog'))||(['INPUT','TEXTAREA','SELECT'].includes(target.tagName)&&
      (!target.closest('#properties, #multiSelection')||['fontSearch','batchFontSearch'].includes(target.id))))return;
-  if(!page())return;
+  if(!project)return;
   e.preventDefault();safeRun(()=>undoRedo(key==='y'||e.shiftKey))();
 });
 document.addEventListener('keydown',safeRun(async e=>{

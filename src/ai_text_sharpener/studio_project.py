@@ -121,6 +121,38 @@ class StudioStore:
             self.save(project)
         return project
 
+    def set_page_deleted(self, project_id, page_id, revision, *, deleted):
+        project = self.load(project_id)
+        if revision != project['revision']:
+            raise RuntimeError('另一个窗口已修改项目，请刷新后继续。')
+        pages = project['pages']
+        ids = [p['id'] for p in pages]
+        removed = project.setdefault('deleted_pages', {})
+        if not isinstance(page_id, str):
+            raise ValueError('无效页面编号。')
+        if deleted:
+            if page_id not in ids:
+                raise ValueError('页面不存在。')
+            index = ids.index(page_id)
+            removed[page_id] = {'page': pages.pop(index), 'index': index,
+                                'next': ids[index + 1] if index + 1 < len(ids) else None,
+                                'previous': ids[index - 1] if index else None}
+        else:
+            if page_id not in removed or page_id in ids:
+                raise ValueError('没有可恢复的页面。')
+            record = removed.pop(page_id)
+            if record['next'] in ids:
+                index = ids.index(record['next'])
+            elif record['previous'] in ids:
+                index = ids.index(record['previous']) + 1
+            else:
+                index = min(record['index'], len(pages))
+            pages.insert(index, record['page'])
+        # Keep source images, render assets and PPT notes available for undo.
+        project['revision'] += 1
+        self.save(project)
+        return project
+
     def add_images(self, project, images, *, after_page_id=None):
         index = len(project['pages'])
         if after_page_id is not None:

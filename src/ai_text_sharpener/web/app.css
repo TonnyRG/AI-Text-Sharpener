@@ -118,6 +118,6 @@ body.busy #multiSelection{pointer-events:none;opacity:.65}
 .reference-style-options input[type=checkbox]{margin:0;width:auto;accent-color:var(--green);}
 
 /* Slide ordering: a clear insertion line, separate from selection. */
-.page-order-tools{display:flex;gap:6px;margin:0 0 8px}.page-order-tools button{flex:1;padding:4px 7px;font-size:11px}
+.page-order-tools{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.page-order-tools button{flex:1;padding:4px 7px;font-size:11px}
 .page-card.dragging{opacity:.4}.page-card.drop-before::before,.page-card.drop-after::after{content:"";position:absolute;left:-2px;right:-2px;height:3px;background:var(--green);border-radius:2px;pointer-events:none;z-index:1}
 .page-card.drop-before::before{top:-6px}.page-card.drop-after::after{bottom:-6px}.pages{padding-top:8px}.page-card img{pointer-events:none}

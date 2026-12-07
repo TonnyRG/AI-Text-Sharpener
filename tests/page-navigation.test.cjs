@@ -9,14 +9,14 @@ const extract=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end
 function harness(){
  const elements=new Map(),calls=[];
  const ctx=vm.createContext({PageOrder,URLSearchParams,Set,Map,console,
-  $:id=>{if(!elements.has(id))elements.set(id,{value:'',hidden:false,open:false,removeAttribute(){}});return elements.get(id);},
+  $:id=>{if(!elements.has(id))elements.set(id,{value:'',hidden:false,open:false,removeAttribute(){},querySelector(){return null;}});return elements.get(id);},
   calls,token:'test',busy:false,pointer:null,dirty:false,previewRunning:false,newImport:false,previewAutoShow:false,
-  pageId:'b',selectedId:'r',selectedIds:['r'],undo:[],redo:[],editGroup:null,
+  pageId:'b',selectedId:'r',selectedIds:['r'],undo:[],redo:[],editGroup:null,historyProjectId:'p',drawingTool:null,editingBox:false,
   project:{id:'p',revision:1,pages:['a','b','c'].map(id=>({id,regions:[{id:'r',text:id}],retouch_strokes:[],render_revision:1}))},
   clone:x=>JSON.parse(JSON.stringify(x)),
   pageHistories:new Map(),
   pushHistory:(stack,s)=>stack.push(s),
-  renderPageList:()=>calls.push('render'),renderReviewList(){},renderRegions(){},renderInspector(){},showPanel(){},
+  renderPageList:()=>calls.push('render'),renderProject(){},resetPreview(){},renderReviewList(){},renderRegions(){},renderInspector(){},showPanel(){},
   toast:(...args)=>calls.push(['toast',...args]),
  });
  vm.runInContext(`
@@ -32,8 +32,11 @@ function harness(){
  `,ctx);
  ctx.api=async(path,body)=>{calls.push(['api',path,body]);return {revision:body.revision+1,pages:body.page_ids.map(id=>({id}))};};
  vm.runInContext(extract('async function reorderPages(', 'async function movePageStep(')+
+  extract('function bindHistory()', 'function historySnapshot()')+
+  extract('async function setPageDeleted(', "$('deletePageBtn').onclick")+
   extract('async function upload(files)',"$('fileInput').onchange")+
   extract('async function undoRedo(',"$('undoBtn').onclick"),ctx);
+ ctx.pageHistories.set('b',{undo:ctx.undo,redo:ctx.redo});
  return {ctx,calls,run:code=>vm.runInContext(code,ctx),json:code=>JSON.parse(vm.runInContext('JSON.stringify('+code+')',ctx))};
 }
 
@@ -52,6 +55,61 @@ test('sort saves first, retains page objects/current selection and can undo and 
  await h.run('undoRedo(true)');
  assert.deepEqual(h.json('project.pages.map(p=>p.id)'),['c','a','b']);
  assert.equal(h.ctx.project.revision,4);
+});
+
+function deletionHarness(){
+ const h=harness();
+ h.ctx.api=async(path,body)=>{
+  h.calls.push(['api',path,body]);
+  const p=h.json('project');p.deleted_pages??={};
+  if(path.endsWith('/delete')){
+   const index=p.pages.findIndex(x=>x.id===body.page_id);
+   assert.ok(index>=0);p.deleted_pages[body.page_id]={page:p.pages.splice(index,1)[0],index};
+  }else{
+   const removed=p.deleted_pages[body.page_id];assert.ok(removed);
+   p.pages.splice(removed.index,0,removed.page);delete p.deleted_pages[body.page_id];
+  }
+  p.revision++;return p;
+ };
+ return h;
+}
+
+test('delete switches to adjacent page, undo restores edits, and redo deletes again',async()=>{
+ const h=deletionHarness();
+ h.run("pushHistory(undo,historySnapshot());page().regions[0].text='edited';dirty=true");
+ await h.run("setPageDeleted('b',true)");
+ assert.equal(h.calls[0],'flush');assert.equal(h.ctx.pageId,'c');
+ assert.deepEqual(h.json('project.pages.map(p=>p.id)'),['a','c']);
+ assert.equal(h.ctx.undo.at(-1).type,'page_delete');
+ await h.run('undoRedo()');
+ assert.equal(h.ctx.pageId,'b');assert.equal(h.json('page().regions[0].text'),'edited');
+ assert.equal(h.ctx.redo.at(-1).deleted,true);
+ await h.run('undoRedo(true)');assert.equal(h.ctx.pageId,'c');
+ await h.run('undoRedo()');await h.run('undoRedo()');
+ assert.equal(h.json('page().regions[0].text'),'b'); // Existing text history survives.
+});
+
+test('delete all pages and undo repeatedly, including the empty workspace',async()=>{
+ const h=deletionHarness();
+ for(const id of ['b','c','a'])await h.run(`setPageDeleted('${id}',true)`);
+ assert.equal(h.ctx.project.pages.length,0);assert.equal(h.ctx.pageId,undefined);
+ for(const id of ['a','c','b']){await h.run('undoRedo()');assert.equal(h.ctx.pageId,id);}
+ assert.deepEqual(h.json('project.pages.map(p=>p.id)'),['a','b','c']);
+ for(let i=0;i<3;i++)await h.run('undoRedo(true)');
+ assert.equal(h.ctx.project.pages.length,0);assert.equal(h.ctx.busy,false);
+});
+
+test('failed deletion or restore does not change pages, selection or undo history',async()=>{
+ const h=deletionHarness(),api=h.ctx.api;
+ h.ctx.api=async()=>{throw new Error('busy');};
+ await assert.rejects(h.run("setPageDeleted('b',true)"),/busy/);
+ assert.equal(h.ctx.pageId,'b');assert.equal(h.ctx.undo.length,0);
+ h.ctx.api=api;await h.run("setPageDeleted('b',true)");
+ const before=h.json('project'),history=h.json('undo');
+ h.ctx.api=async()=>{throw new Error('stale');};
+ await assert.rejects(h.run('undoRedo()'),/stale/);
+ assert.deepEqual(h.json('project'),before);assert.deepEqual(h.json('undo'),history);
+ assert.equal(h.ctx.pageId,'c');assert.equal(h.ctx.busy,false);
 });
 
 test('failed sort and failed undo leave their history and page order intact',async()=>{
@@ -99,4 +157,15 @@ test('partial import failure still opens successfully inserted pages',async()=>{
  await assert.rejects(h.run("upload([{name:'one.png'},{name:'bad.png'}])"),/unsupported file/);
  assert.equal(h.ctx.pageId,'x');assert.equal(h.ctx.busy,false);
  assert.deepEqual(h.json('project.pages.map(p=>p.id)'),['a','b','x','c']);
+});
+
+test('thumbnail Delete targets its page, blocks bubbling, and ignores held/composing keys',async()=>{
+ const calls=[],ctx=vm.createContext({button:{},item:{id:'b'},safeRun:fn=>fn,
+  setPageDeleted:async(id,deleted)=>calls.push([id,deleted])});
+ vm.runInContext(extract('button.onkeydown=event=>{','button.ondragstart='),ctx);
+ for(const extra of [{},{repeat:true},{isComposing:true}]){
+  const event={key:'Delete',preventDefault(){this.prevented=true;},stopPropagation(){this.stopped=true;},...extra};
+  ctx.button.onkeydown(event);assert.equal(event.prevented,true);assert.equal(event.stopped,true);
+ }
+ assert.deepEqual(calls,[['b',true]]);
 });
