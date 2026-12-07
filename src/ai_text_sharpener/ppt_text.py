@@ -7,6 +7,9 @@ from functools import lru_cache
 from html import escape
 import math
 
+import numpy as np
+from PIL import Image
+
 from pptx.dml.color import RGBColor
 from pptx.enum.text import MSO_AUTO_SIZE, MSO_ANCHOR, PP_ALIGN
 from pptx.oxml.xmlchemy import OxmlElement
@@ -15,7 +18,7 @@ from .colors import region_layout
 from .inline_math import region_has_inline_math
 from .ppt_vectors import add_vector_page
 from .rich_text import FIELDS, has_styles
-from .typography import _tt, font_catalog, svg_document
+from .typography import _tt, font_catalog, render_mask, supports, svg_document
 
 
 def element(tag, parent, **attrs):
@@ -44,6 +47,7 @@ def font_info(font_id):
     italic = bool(flags & 1)
     upem = font['head'].unitsPerEm
     return dict(family=family, bold=bold, italic=italic,
+                width_class=font['OS/2'].usWidthClass if 'OS/2' in font else 5,
                 ascent=font['hhea'].ascent / upem, descent=-font['hhea'].descent / upem)
 
 
@@ -60,6 +64,54 @@ def character_styles(region):
             for i in range(run['start'], run['end']):
                 styles[i]['color'] = run['color']
     return styles
+
+
+@lru_cache(maxsize=512)
+def editable_weight(font_id, text, size, stroke):
+    """Approximate outlined thickening with an installed face of the same family.
+
+    LibreOffice drops DrawingML run outlines. Compare actual glyph masks rather
+    than assuming that e.g. 1 px always means Bold. Never change font families,
+    slant, user state, or unthickened text. Keep outlines when no better face is
+    available so readers supporting them can still use the original styling.
+    """
+    if stroke <= 0 or not text.strip():
+        return font_id
+    # A fixed supported sample keeps identical styles consistent across lines,
+    # including runs split only because a few words have another color.
+    sample = ''.join(c for c in '文字研究细胞信号响应AaBbg02368%' if supports(font_id, c))
+    if not sample:
+        sample = ''.join(dict.fromkeys(c for c in text if not c.isspace()))[:16]
+    catalog = font_catalog()
+    source = catalog[font_id]
+    original = font_info(font_id)
+    # Bound raster cost independently of the page's resolution/font size.
+    normalized_stroke = min(12, stroke * 48 / max(size, 1))
+    target, target_layout = render_mask(font_id, sample, 48, 0, normalized_stroke)
+
+    def difference(candidate):
+        mask, layout = render_mask(candidate, sample, 48)
+        resized = np.asarray(Image.fromarray(mask).resize(
+            (target.shape[1], target.shape[0]), Image.Resampling.BILINEAR))
+        geometry = sum(abs(layout[k] - target_layout[k]) / max(target_layout[k], 1)
+                       for k in ('width', 'height'))
+        # Ink mass measures thickness without mistaking accumulated advance
+        # differences for a change in weight. Shape/geometry break close ties.
+        ink = abs(float(mask.sum()) / max(float(target.sum()), 1) - 1)
+        return ink + .15 * float(np.abs(resized - target).mean()) + .15 * geometry
+
+    best, score = font_id, difference(font_id)
+    for candidate, entry in catalog.items():
+        if candidate == font_id or entry['family'] != source['family']:
+            continue
+        face = font_info(candidate)
+        if (face['italic'] != original['italic'] or face['width_class'] != original['width_class']
+                or not supports(candidate, text)):
+            continue
+        candidate_score = difference(candidate)
+        if candidate_score < score - .005:
+            best, score = candidate, candidate_score
+    return best
 
 
 def text_pieces(region, layout):
@@ -143,7 +195,8 @@ def _textbox(slide, region, layout, piece, styles, left, top, scale):
         while stop < len(text) and chosen[stop] == chosen[index]:
             stop += 1
         style = chosen[index]
-        face = font_info(style['font_id'])
+        font_id = editable_weight(style['font_id'], text[index:stop], style['font_size'], style['stroke_width'])
+        face = font_info(font_id)
         run = paragraph.add_run()
         run.text = text[index:stop]
         font = run.font
@@ -159,7 +212,7 @@ def _textbox(slide, region, layout, piece, styles, left, top, scale):
         # Explicit East Asian / complex-script faces prevent theme substitution.
         element('a:ea', props, typeface=face['family'])
         element('a:cs', props, typeface=face['family'])
-        if style['stroke_width']:
+        if style['stroke_width'] and font_id == style['font_id']:
             line = OxmlElement('a:ln')
             line.set('w', str(round(style['stroke_width'] * scale)))
             fill = element('a:solidFill', line)

@@ -151,3 +151,72 @@ def test_libreoffice_text_is_selectable_and_keeps_ink_near_outline_positions(tmp
         # Native font engines have different line metrics/hinting; tolerate a
         # few source pixels, but catch missing text, wrapping or wrong scaling.
         assert np.max(np.abs(bounds[0]-bounds[1]))<=12, bounds
+
+
+def test_thickening_matches_real_weight_without_changing_family_slant_or_width(monkeypatch):
+    from ai_text_sharpener import ppt_text
+    catalog={name:dict(family='family' if name!='other' else 'different')
+             for name in ['base','medium','bold','other','italic','condensed','missing']}
+    density={'base':.2,'medium':.4,'bold':.8,'other':.4,'italic':.4,'condensed':.4,'missing':.4}
+    monkeypatch.setattr(ppt_text,'font_catalog',lambda:catalog)
+    monkeypatch.setattr(ppt_text,'font_info',lambda fid:dict(italic=fid=='italic',width_class=3 if fid=='condensed' else 5))
+    monkeypatch.setattr(ppt_text,'supports',lambda fid,text:fid!='missing')
+    monkeypatch.setattr(ppt_text,'render_mask',lambda fid,text,size,spacing=0,stroke=0:
+                        (np.full((10,20),.4 if stroke else density[fid],dtype=np.float32),dict(width=20,height=10)))
+    ppt_text.editable_weight.cache_clear()
+    try:
+        assert ppt_text.editable_weight('base','研究细胞',35,1)=='medium'
+        assert ppt_text.editable_weight('base','ABC 123',35,1)=='medium'
+        assert ppt_text.editable_weight('base','研究细胞',35,0)=='base'
+        assert ppt_text.editable_weight('base',' ',35,1)=='base'
+        catalog.pop('medium')
+        ppt_text.editable_weight.cache_clear()
+        assert ppt_text.editable_weight('base','研究细胞',35,1)=='base'
+    finally:ppt_text.editable_weight.cache_clear()
+
+
+def test_export_real_weight_does_not_double_outline_or_mutate_workspace(tmp_path, monkeypatch):
+    from ai_text_sharpener import ppt_text
+    from ai_text_sharpener.typography import font_catalog, supports
+    r=region('Weight test',stroke_width=1)
+    other=next((fid for fid in font_catalog() if fid!=r['font_id'] and supports(fid,r['text'])),None)
+    if other is None:pytest.skip('Second font required')
+    monkeypatch.setattr(ppt_text,'editable_weight',lambda *args:other)
+    store,p=project_at(tmp_path,[r]);before=deepcopy(p)
+    d=Presentation(export_pages(store.directory(p['id']),p,text_mode='editable'))
+    run=textboxes(d.slides[0])[0].text_frame.paragraphs[0].runs[0]
+    assert run.font.name==font_info(other)['family']
+    assert not run._r.xpath('./a:rPr/a:ln')
+    for key,value in before['pages'][0]['regions'][0].items():
+        assert p['pages'][0]['regions'][0][key]==value
+    assert store.load(p['id'])['pages'][0]['regions']==before['pages'][0]['regions']
+
+
+@pytest.mark.skipif(not all(shutil.which(x) for x in ['libreoffice','pdftoppm']), reason='Office renderer required')
+def test_libreoffice_thickened_text_uses_real_weight_and_recovers_ink(tmp_path):
+    from ai_text_sharpener import ppt_text
+    from ai_text_sharpener.typography import font_catalog
+    c=font_catalog()
+    source=next((fid for fid,f in c.items() if f['family']=='Source Han Sans CN' and f['style']=='Normal'),None)
+    if source is None:pytest.skip('Source Han Sans CN weight family required')
+    r=region('研究细胞信号 ABC 123',font_id=source,font_size=35,stroke_width=1,color='#000000')
+    store,p=project_at(tmp_path/'data',[r]);p['pages']=p['pages'][:1];directory=store.directory(p['id'])
+    selected=ppt_text.editable_weight(source,r['text'],35,1)
+    assert c[selected]['family']==c[source]['family'] and selected!=source
+    areas={}
+    for mode in ['outlines','editable','old']:
+        with pytest.MonkeyPatch.context() as patch:
+            if mode=='old':patch.setattr(ppt_text,'editable_weight',lambda fid,*args:fid)
+            output=export_pages(directory,deepcopy(p),text_mode='outlines' if mode=='outlines' else 'editable')
+        target=tmp_path/(mode+'.pptx');target.write_bytes(output.read_bytes())
+        result=subprocess.run(['libreoffice','-env:UserInstallation='+(tmp_path/'profile').as_uri(),
+                               '--headless','--convert-to','pdf','--outdir',str(tmp_path),str(target)],
+                              capture_output=True,timeout=60)
+        assert result.returncode==0 and target.with_suffix('.pdf').exists(),result.stderr
+        subprocess.run(['pdftoppm','-scale-to-x','1600','-scale-to-y','900','-png','-singlefile',
+                        str(target.with_suffix('.pdf')),str(tmp_path/mode)],check=True,capture_output=True,timeout=30)
+        a=np.asarray(Image.open(tmp_path/(mode+'.png')).convert('L'),dtype=float)
+        areas[mode]=float((1-a/255).sum())
+    previous=abs(areas['old']/areas['outlines']-1)
+    improved=abs(areas['editable']/areas['outlines']-1)
+    assert previous>.15 and improved<.15 and improved<previous/2,areas
