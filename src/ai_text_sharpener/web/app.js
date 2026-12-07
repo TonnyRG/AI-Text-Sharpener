@@ -81,7 +81,7 @@ function safeRun(fn) { return (...args) => Promise.resolve().then(() => fn(...ar
 function setBusy(value) {
   if(value&&drawingTool){cancelCanvasPointer();drawingTool=null;updateCanvasTools();}
   busy = value; document.body.classList.toggle('busy', value);
-  for (const id of ['colorsBtn','reviewBtn','analyzeBtn','analyzeAllBtn','exportBtn','previewBtn','peekBtn','drawBtn','areaScanBtn','brushBtn','importBtn','newBtn','manageWorkspacesBtn','projectSelect','demoBtn','fitBtn','fitFontBtn','recognizeFormulaBtn','fitFormulaBtn','confirmExport','jsonExport']) {
+  for (const id of ['colorsBtn','reviewBtn','analyzeBtn','analyzeAllBtn','exportBtn','previewBtn','peekBtn','drawBtn','areaScanBtn','brushBtn','importBtn','newBtn','manageWorkspacesBtn','projectSelect','demoBtn','fitBtn','fitFontBtn','confirmExport','jsonExport']) {
     $(id).disabled = value || (['colorsBtn','reviewBtn','analyzeBtn','analyzeAllBtn','exportBtn','previewBtn','peekBtn','drawBtn','areaScanBtn','brushBtn'].includes(id) && !page());
   }
   for(const button of $('workspaceList').querySelectorAll('button'))button.disabled=value;
@@ -242,8 +242,8 @@ function renderRegions() {
   for (const [idx, r] of (page()?.regions || []).entries()) {
     const button = document.createElement('button'); button.className=`region-row ${chosen.has(r.id)?'selected':''}`;
     const dot=document.createElement('i'); dot.className=`dot ${!r.enabled?'off':RegionReview.pending(page(),r)?'warning':''}`;
-    const label=document.createElement('span'); label.className='label'; label.textContent=`${String(idx+1).padStart(2,'0')}  ${r.kind==='formula'?'ƒ '+(r.latex||'公式（保留原图）'):(r.text || '空文字')}`;
-    button.append(dot,label); button.title=r.kind==='formula'?(r.latex||'公式（保留原图）'):r.text; button.onclick=evt=>{if(!busy)select(r.id,evt.shiftKey||evt.ctrlKey||evt.metaKey);}; $('regions').append(button);
+    const label=document.createElement('span'); label.className='label'; label.textContent=`${String(idx+1).padStart(2,'0')}  ${r.text || '空文字'}`;
+    button.append(dot,label); button.title=r.text; button.onclick=evt=>{if(!busy)select(r.id,evt.shiftKey||evt.ctrlKey||evt.metaKey);}; $('regions').append(button);
   }
   drawOverlay();renderReviewSummary();
 }
@@ -403,15 +403,10 @@ function renderInspector() {
   updateBatchAvailability();
   if(count>1){renderBatchStyles();return;}
   if(!r)return;
-  const math=r.kind==='formula';$('kindField').value=math?'formula':'text';$('formulaPanel').hidden=!math;$('plainTextLabel').hidden=math;
-  $('recognizeTextBtn').hidden=math;
   $('recognizeTextBtn').disabled=busy||!canRescanText(r);
-  $('latexField').value=r.latex||'';
-  for(const id of ['fontControls','fontMatchActions'])$(id).hidden=math;
-  $('spacingField').closest('label').hidden=math;
   $('regionName').textContent=`区域 ${page().regions.indexOf(r)+1}`;
   renderFitStatus(r);renderReviewActions();renderColorControls();
-  $('textField').value=r.text; $('originalText').textContent=math?'完整公式区域 · LaTeX 可编辑':`原识别：${r.original_text||'手动添加'}`;
+  $('textField').value=r.text; $('originalText').textContent=`原识别：${r.original_text||'手动添加'}`;
   $('enabledField').checked=r.enabled; $('lockedField').checked=!!r.locked;
   renderGeometryFields(r);$('colorField').value=r.color;
   renderBoxFields();
@@ -419,7 +414,7 @@ function renderInspector() {
   $('scoreText').textContent=r.score==null?'':`相似度 ${(r.score*100).toFixed(1)}`;
   $('fitNote').textContent=r.fit_note||'可尝试不同字体候选，再对照原图微调。';
   fontOptions(); $('alternatives').replaceChildren();
-  $('alternativesPanel').hidden=math||!r.alternatives?.length;
+  $('alternativesPanel').hidden=!r.alternatives?.length;
   for(const c of r.alternatives||[]) {
     const btn=document.createElement('button');btn.className='alternative';
     const label=document.createElement('span'); label.textContent=c.font_label;
@@ -430,7 +425,7 @@ function renderInspector() {
 }
 function renderFitStatus(r) {
   const pending=RegionReview.pending(page(),r);
-  $('fitBadge').textContent=!r.enabled?'保留原图':pending?'建议复核':r.locked?'已锁定':r.fit_status==='edited'?'已手动调整':r.kind==='formula'?'公式待复核':r.score==null?'待匹配':r.score<.65?'建议复核':'已匹配';
+  $('fitBadge').textContent=!r.enabled?'保留原图':pending?'建议复核':r.locked?'已锁定':r.fit_status==='edited'?'已手动调整':r.score==null?'待匹配':r.score<.65?'建议复核':'已匹配';
   $('fitBadge').classList.toggle('warning',pending);
   $('scoreText').textContent=r.score==null?'':`相似度 ${(r.score*100).toFixed(1)}`;
 }
@@ -442,13 +437,13 @@ function changeField(id,key,convert=v=>v) {
     const value=convert(raw); if(typeof value==='number'&&!Number.isFinite(value))return;
     if(integerStyle)$(id).value=value;
     if(r[key]===value&&(key!=='text'||r.text_format==='inline_math')&&!(r.style_text===r.text&&r.style_runs?.some(run=>key in run)))return;
-    const localStylePatch=key==='text'?TextStyles.edit(r,String(value).replace(/[\r\n]+/g,' ')):
+    const localStylePatch=key==='text'?TextStyles.edit(r,String(value)):
       TextStyles.clearKeys(r,[key]);
     history(['text','latex','font_size','letter_spacing','stroke_width','x','y','rotation','source_rotation'].includes(key)?id:null);r[key]=value;Object.assign(r,localStylePatch);
     if(['text','latex','font_id','font_size','letter_spacing','stroke_width','x','y','rotation','source_rotation'].includes(key)){r.score=null;r.fit_status='edited';r.alternatives=[];$('alternatives').replaceChildren();$('alternativesPanel').hidden=true;}
     if(key==='enabled'){r.preserve_original=!value;if(value)r.fit_status='edited';delete r.reviewed_signature;}
     if(key==='text'){
-      r.text=r.text.replace(/[\r\n]+/g,' ');r.text_format='inline_math';
+      r.text_format='inline_math';
       renderColorControls();
     }
     if(key==='color'){$('colorValue').textContent=value.toUpperCase();r.color_mode='single';r.color_source='manual';r.color_note='已统一整行颜色。';renderColorControls();}
@@ -456,29 +451,17 @@ function changeField(id,key,convert=v=>v) {
     markDirty();renderRegions();renderFitStatus(r);
   });
 }
-changeField('latexField','latex');changeField('textField','text');changeField('fontField','font_id');changeField('sizeField','font_size',v=>CanvasGeometry.roundStyle(Number(v)));
+changeField('textField','text',TextStyles.normalizeInput);changeField('fontField','font_id');changeField('sizeField','font_size',v=>CanvasGeometry.roundStyle(Number(v)));
 changeField('spacingField','letter_spacing',v=>CanvasGeometry.roundStyle(Number(v)));changeField('xField','x',Number);changeField('yField','y',Number);
 changeField('rotationField','rotation',Number);changeField('sourceRotationField','source_rotation',Number);
 changeField('strokeField','stroke_width',Number);
 changeField('colorField','color');changeField('enabledField','enabled');changeField('lockedField','locked');changeField('eraseField','erase_mode');
 $('fontSearch').oninput=fontOptions;
-$('kindField').onchange=safeRun(async()=>{
-  const r=region();if(!r||busy)return;
-  if(r.locked){renderInspector();throw new Error('请先取消锁定。');}
-  if($('kindField').value==='text'){
-    renderInspector();await runJob('text_restore',{region_id:r.id});return;
-  }
-  history();r.kind='formula';r.score=null;r.alternatives=[];r.latex=r.latex||'';r.enabled=false;
-  r.fit_note='在「原图修复」中调整原字范围以包含完整公式，再点击「重新识别公式」。';
-  r.fit_status='edited';markDirty();renderInspector();renderRegions();
-});
 $('recognizeTextBtn').onclick=safeRun(async()=>{
   const r=region();
   if(busy||selection().length!==1||!canRescanText(r))return;
   await runJob('analyze_area',{region_id:r.id});
 });
-$('recognizeFormulaBtn').onclick=safeRun(async()=>{if(region()?.locked)throw new Error('请先取消锁定。');await runJob('formula_recognize',{region_id:selectedId});});
-$('fitFormulaBtn').onclick=safeRun(async()=>{if(region()?.locked)throw new Error('请先取消锁定。');await runJob('formula_fit',{region_id:selectedId});});
 
 const boxFields=['boxXField','boxYField','boxWField','boxHField'];
 function renderBoxFields(){const r=region();if(r)boxFields.forEach((id,i)=>$(id).value=Math.round(r.bbox[i]*100)/100);}
@@ -1070,7 +1053,7 @@ $('preserveReviewPage').onclick=()=>{
 };
 
 function renderColorControls(){
-  const r=region();if(!r)return;$('multiColorPanel').hidden=r.kind==='formula';
+  const r=region();if(!r)return;$('multiColorPanel').hidden=false;
   $('colorNote').textContent=r.color_note||(r.color_mode==='multi'?'已使用片段颜色。':'当前为统一颜色，可从原图提取强调色。');
   $('colorRuns').replaceChildren();
   if(r.color_mode==='multi'&&r.color_text===r.text){
@@ -1115,7 +1098,7 @@ function spanFontOptions(){
 }
 function openTextStyleMenu(evt){
   const r=region(),field=$('textField');
-  if(!r||busy||r.locked||!r.enabled||r.kind==='formula'||field.selectionStart===field.selectionEnd)return;
+  if(!r||busy||r.locked||!r.enabled||field.selectionStart===field.selectionEnd)return;
   evt.preventDefault();
   const selected=TextStyles.selection(r,field.selectionStart,field.selectionEnd);
   textStyleContext={...selected,region:r,project,page:page(),mutation,text:r.text,draft:{}};

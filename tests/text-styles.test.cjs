@@ -65,3 +65,14 @@ test('drag resizing scales local typography and respects local limits',()=>{
  const tiny=Geometry.resizeText({...r,style_runs:[{start:0,end:2,font_size:4}]},'se',-150,-35);
  assert.ok(tiny.style_runs[0].font_size>=4);
 });
+
+test('pasting mixed text preserves TeX line breaks and normalizes only surrounding text',()=>{
+ const source='标题\n'+String.raw`\[x % comment`+'\n'+String.raw`+y\]`+'\r\n正文';
+ const value=Styles.normalizeInput(source);
+ assert.equal(value,'标题 '+String.raw`\[x % comment`+'\n'+String.raw`+y\]`+' 正文');
+ const r={...base(),text:value,text_format:'inline_math'};
+ const range=Styles.selection(r,value.indexOf('comment'),value.indexOf('comment')+1);
+ assert.equal(value.slice(range.start16,range.end16),String.raw`\[x % comment`+'\n'+String.raw`+y\]`);
+ assert.equal(Styles.normalizeInput('6,738\n100%'),'6,738 100%');
+ assert.equal(Styles.normalizeInput(String.raw`\\[plain`+'\n'+String.raw`\\]`),String.raw`\\[plain \\]`);
+});

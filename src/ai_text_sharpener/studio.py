@@ -547,7 +547,7 @@ class Handler(BaseHTTPRequestHandler):
                                 "data_dir": str(self.app.store.root), "formula_detection": False,
                                 "export_directory": default_export_directory(self.app.store.root)})
             elif url.path == "/api/project":
-                self.send_data(self.app.store.load(query["id"]))
+                self.send_data(self.app.store.load(query["id"], editable=True))
             elif url.path == "/api/job":
                 with self.app.lock:
                     self.send_data(dict(self.app.job))

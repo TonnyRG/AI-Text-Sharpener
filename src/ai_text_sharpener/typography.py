@@ -21,7 +21,7 @@ from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.ttLib import TTFont
 from PIL import Image
 
-from .inline_math import has_inline_math, mixed_layout, plain_characters, split_inline_math
+from .inline_math import has_inline_math, mixed_layout, plain_characters, split_inline_math, validate_text
 
 
 @lru_cache(maxsize=1)
@@ -136,8 +136,9 @@ def outline_layout(font_id: str, text: str, size: float, spacing: float = 0, str
         raise ValueError("无效的逐字颜色。")
     if font_id not in font_catalog():
         raise ValueError("字体不存在，请重新选择本机字体。")
-    if not text or len(text) > 512 or "\n" in text:
-        raise ValueError("每个文字区域需为 1–512 个字符的单行文字；多行请分成多个区域。")
+    validate_text(text, inline_math=inline_math)
+    if not text:
+        raise ValueError("文字内容不能为空。")
     if not supports(font_id, plain_characters(text) if inline_math else text):
         raise ValueError("所选字体缺少部分字符，请选择支持这些字符的字体。")
     if not 4 <= size <= 1000 or not math.isfinite(spacing):

@@ -86,6 +86,28 @@
       [...palette.slice(0,start),...Array(added).fill(palette[inherit]||r.color),...palette.slice(old.length-end)]));
     return result;
   }
+  function mathRanges(text){
+    const ranges=[];
+      const tokens=/\\[\[\]()]|\$\$/g,closers={'\\[':'\\]','\\(':'\\)','$$':'$$'};
+      let open=null;
+      for(const match of text.matchAll(tokens)){
+        let back=match.index;while(back&&text[back-1]==='\\')back--;
+        if((match.index-back)%2)continue;
+        if(open&&match[0]===closers[open[0]]){
+          const end=match.index+match[0].length;
+          if(text.slice(open.index+open[0].length,match.index).trim())ranges.push([open.index,end]);
+          open=null;
+        }else if(closers[match[0]])open=match;
+      }
+    return ranges;
+  }
+  function normalizeInput(text){
+    let end=0;const pieces=[];
+    for(const [start,stop] of mathRanges(text)){
+      pieces.push(text.slice(end,start).replace(/[\r\n]+/g,' '),text.slice(start,stop));end=stop;
+    }
+    pieces.push(text.slice(end).replace(/[\r\n]+/g,' '));return pieces.join('');
+  }
   function selection(r,start16,end16){
     // Expand partial grapheme selections (emoji/combining accents), then use
     // code-point indices shared with Python. Formula tokens are indivisible.
@@ -95,21 +117,11 @@
       if(item.index<end16&&end16<end)end16=end;
     }
     if(r.text_format==='inline_math'||r.text!==(r.original_text??r.text)){
-      const tokens=/\\[\[\]()]|\$\$/g,closers={'\\[':'\\]','\\(':'\\)','$$':'$$'};
-      let open=null;
-      for(const match of r.text.matchAll(tokens)){
-        let back=match.index;while(back&&r.text[back-1]==='\\')back--;
-        if((match.index-back)%2)continue;
-        if(open&&match[0]===closers[open[0]]){
-          const end=match.index+match[0].length;
-          if(r.text.slice(open.index+open[0].length,match.index).trim()&&start16<end&&end16>open.index){start16=Math.min(start16,open.index);end16=Math.max(end16,end);}
-          open=null;
-        }else if(closers[match[0]])open=match;
-      }
+      for(const [start,end] of mathRanges(r.text))if(start16<end&&end16>start){start16=Math.min(start16,start);end16=Math.max(end16,end);}
     }
     const start=Array.from(r.text.slice(0,start16)).length,end=Array.from(r.text.slice(0,end16)).length;
     check(r,start,end);return {start,end,start16,end16};
   }
-  const api={apply,common,clearKeys,edit,selection};
+  const api={apply,common,clearKeys,edit,selection,normalizeInput};
   if(typeof module==='object'&&module.exports)module.exports=api;else root.TextStyles=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

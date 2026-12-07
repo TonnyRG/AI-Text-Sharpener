@@ -25,7 +25,8 @@ from .fidelity import erase_regions, automatic_fit_failure
 from .formula import formula_layout, overlaps
 from .colors import region_layout, validate_colors
 from .rich_text import validate_styles
-from .typography import font_catalog, svg_document
+from .typography import candidate_fonts, font_catalog, svg_document
+from .inline_math import region_has_inline_math, validate_text
 
 from .retouch import retouch_background
 from .notes import copy_notes
@@ -48,10 +49,12 @@ class StudioStore:
             raise ValueError("无效项目编号。")
         return self.root / "projects" / project_id
 
-    def load(self, project_id):
+    def load(self, project_id, *, editable=False):
         project = json.loads((self.directory(project_id) / "project.json").read_text())
         for page in project['pages']:
             changed = [normalize_style(r) for r in page['regions']]
+            if editable:
+                changed.extend(unify_legacy_formula(r) for r in page['regions'])
             if any(changed):
                 page['render_revision'] = -1
         return project
@@ -214,6 +217,29 @@ def extract_image_slides(data: bytes, *, render_complex=False):
     return results
 
 
+def unify_legacy_formula(region):
+    """Expose old formula projects in the unified editor without writing on open."""
+    if region.get('kind') != 'formula':
+        return False
+    latex = region.get('latex', '')
+    if latex.strip():
+        region['text'] = r'\[' + latex + r'\]'
+        region['text_format'] = 'inline_math'
+    region['kind'] = 'text'
+    # Legacy formulas own their complete source box, including overlapping OCR
+    # fragments. Keep that ownership after conversion and subsequent saves.
+    region['legacy_formula_bounds'] = True
+    if region.get('font_id') not in font_catalog():
+        fonts = candidate_fonts('中文 English', limit=1) or candidate_fonts('English', limit=1)
+        region['font_id'] = fonts[0] if fonts else ''
+    if not region.get('enabled', True):
+        region['preserve_original'] = True
+    else:
+        region['score'] = None
+        region['fit_status'] = 'edited'
+    return True
+
+
 def validate_regions(regions, width, height):
     if not isinstance(regions, list) or len(regions) > 500:
         raise ValueError("最多支持 500 个文字区域。")
@@ -227,8 +253,8 @@ def validate_regions(regions, width, height):
         if region.get("kind") == "formula":
             if not isinstance(region.get("latex", ""), str) or len(region.get("latex", "")) > 2048:
                 raise ValueError("公式 LaTeX 最多 2048 个字符。")
-        if not isinstance(region.get("text"), str) or len(region["text"]) > 512 or "\n" in region["text"]:
-            raise ValueError("每个区域支持最多 512 个字符的单行文字。")
+        text = region.get('text')
+        validate_text(text, inline_math=isinstance(text, str) and region_has_inline_math(region))
         if len(region.get("bbox", [])) != 4:
             raise ValueError("无效文字框。")
         values = region["bbox"] + [region.get("x"), region.get("y"), region.get("font_size"), region.get("letter_spacing", 0), region.get("stroke_width", 0)]
@@ -268,7 +294,7 @@ def compose_page(directory: Path, page: dict):
     """Build the exact export SVG in memory; preview must not write project files."""
     source = np.asarray(Image.open(directory / f"{page['id']}.png").convert("RGB"))
     validate_regions(page["regions"], page["width"], page["height"])
-    formulas = [r for r in page["regions"] if r.get("kind") == "formula"]
+    formulas = [r for r in page["regions"] if r.get("kind") == "formula" or r.get('legacy_formula_bounds')]
     enabled, layouts = [], {}
     for region in page["regions"]:
         if not region.get("enabled", True):
@@ -277,7 +303,7 @@ def compose_page(directory: Path, page: dict):
             layout = formula_layout(region.get("latex", ""), region["font_size"], region.get("stroke_width", 0))
         else:
             # Old/manual OCR fragments must not erase or paint over a formula.
-            if any(overlaps(region["bbox"], f["bbox"]) for f in formulas):
+            if not region.get('legacy_formula_bounds') and any(overlaps(region["bbox"], f["bbox"]) for f in formulas):
                 continue
             if not region["text"].strip():
                 enabled.append(region)

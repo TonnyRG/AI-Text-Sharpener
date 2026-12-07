@@ -179,3 +179,82 @@ def test_mathjax_renders_real_w_subscript_c_as_paths_in_one_plain_region(face):
     base, sub = sorted(stats[1:], key=lambda box: box[0])
     assert sub[0] > base[0] and sub[2] < base[2]
     assert sub[1] > base[1] and sub[1] + sub[3] > base[1] + base[3]
+
+
+@pytest.mark.parametrize('enabled', [True, False])
+def test_legacy_formula_opens_in_unified_editor_without_visual_or_disk_changes(tmp_path, face, math_renderer, monkeypatch, enabled):
+    from ai_text_sharpener import studio_project
+    monkeypatch.setattr(studio_project, 'formula_layout', formula.formula_layout)
+    store = StudioStore(tmp_path)
+    project = store.create('legacy')
+    store.add_images(project, [('page', Image.new('RGB', (600, 180), '#eeeeee'))])
+    legacy = text_region(face, 'original OCR')
+    legacy.update(kind='formula', latex='w_C', enabled=enabled, font_id='', rotation=15)
+    overlap = text_region(face, 'must remain suppressed')
+    overlap['id'] = 'fragment'
+    project['pages'][0]['regions'] = [legacy, overlap]
+    store.save(project)
+    directory = store.directory(project['id'])
+    before = (directory / 'project.json').read_bytes()
+    _, original_png = render_page(directory, deepcopy(project['pages'][0]))
+    editable = store.load(project['id'], editable=True)
+    converted = editable['pages'][0]['regions'][0]
+    assert converted['kind'] == 'text'
+    assert converted['text'] == r'\[w_C\]'
+    assert converted['text_format'] == 'inline_math'
+    assert converted['enabled'] == enabled
+    assert converted['rotation'] == 15
+    assert converted['font_id']
+    _, converted_png = render_page(directory, editable['pages'][0])
+    assert np.array_equal(np.asarray(Image.open(io.BytesIO(original_png))),
+                          np.asarray(Image.open(io.BytesIO(converted_png))))
+    assert (directory / 'project.json').read_bytes() == before
+    store.save(editable)
+    assert store.load(project['id'], editable=True)['pages'][0]['regions'] == editable['pages'][0]['regions']
+
+
+def test_long_multiline_legacy_latex_is_preserved_and_editable(tmp_path, face, math_renderer):
+    from ai_text_sharpener.studio_project import validate_regions
+    store = StudioStore(tmp_path)
+    project = store.create('long formula')
+    store.add_images(project, [('page', Image.new('RGB', (600, 180), 'white'))])
+    latex = 'x %' + 'comment' * 100 + '\n+ y'
+    legacy = text_region(face, 'x+y')
+    legacy.update(kind='formula', latex=latex, font_id='')
+    project['pages'][0]['regions'] = [legacy]
+    store.save(project)
+    region = store.load(project['id'], editable=True)['pages'][0]['regions'][0]
+    validate_regions([region], 600, 180)
+    assert region['text'] == r'\[' + latex + r'\]'
+    region_layout(region)
+    assert math_renderer[-1] == latex
+    region['text'] = 'plain\ntext'
+    with pytest.raises(ValueError):
+        validate_regions([region], 600, 180)
+
+
+def test_project_api_exposes_one_editor_format(tmp_path, face):
+    import json
+    import threading
+    from urllib.request import urlopen
+    from ai_text_sharpener.studio import create_server
+    server = create_server(tmp_path, port=0)
+    store = server.app.store
+    project = store.create('old')
+    store.add_images(project, [('page', Image.new('RGB', (600, 180), 'white'))])
+    region = text_region(face, 'OCR')
+    region.update(kind='formula', latex='w_C', enabled=False, font_id='')
+    project['pages'][0]['regions'] = [region]
+    store.save(project)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        with urlopen(f'http://127.0.0.1:{server.server_port}/api/project?id={project["id"]}') as response:
+            result = json.load(response)
+        assert result['pages'][0]['regions'][0]['text'] == r'\[w_C\]'
+        assert result['pages'][0]['regions'][0]['kind'] == 'text'
+        assert store.load(project['id'])['pages'][0]['regions'][0]['kind'] == 'formula'
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()

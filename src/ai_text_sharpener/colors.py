@@ -17,7 +17,7 @@ def validate_colors(region):
     mode = region.get("color_mode", "single")
     runs = region.get("color_runs", [])
     text = region.get("color_text", "")
-    if mode not in {"single", "multi"} or not isinstance(text, str) or len(text) > 512:
+    if mode not in {"single", "multi"} or not isinstance(text, str) or len(text) > 4096:
         raise ValueError("无效多色文字配置。")
     if not isinstance(runs, list) or len(runs) > 512:
         raise ValueError("多色片段过多。")

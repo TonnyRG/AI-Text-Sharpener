@@ -11,7 +11,7 @@ LIMITS = {'font_size': (4, 1000), 'letter_spacing': (-300, 300), 'stroke_width':
 
 def validate_styles(region):
     text, runs = region.get('style_text', ''), region.get('style_runs', [])
-    if not isinstance(text, str) or len(text) > 512 or not isinstance(runs, list) or len(runs) > 512:
+    if not isinstance(text, str) or len(text) > 4096 or not isinstance(runs, list) or len(runs) > 512:
         raise ValueError('局部文字样式无效。')
     previous = 0
     for run in runs:

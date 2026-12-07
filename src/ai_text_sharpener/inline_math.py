@@ -63,6 +63,15 @@ def plain_characters(text):
     return ''.join(span.value for span in split_inline_math(text) if span.kind == 'text')
 
 
+def validate_text(text, *, inline_math=False):
+    """Bound source length while permitting line breaks inside authored TeX."""
+    if not isinstance(text, str):
+        raise ValueError('文字内容必须是字符串。')
+    plain = plain_characters(text) if inline_math else text
+    if len(text) > (4096 if inline_math else 512) or len(plain) > 512 or '\n' in plain or '\r' in plain:
+        raise ValueError('每个区域支持最多 512 个单行文字字符，含 LaTeX 时源码最多 4096 个字符。')
+
+
 def mixed_layout(spans, colors, size, spacing, stroke, text_layout):
     from .formula import formula_layout
 
