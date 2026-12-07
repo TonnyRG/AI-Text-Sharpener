@@ -255,8 +255,19 @@ def test_unsupported_or_standalone_math_keeps_vector_path(text,authored):
     assert native_inline_label(r,character_styles(r)) is None
 
 
+@pytest.fixture
+def inline_script_layout(monkeypatch):
+    # Exercise Office's actual native-script layout independently of optional
+    # TeX binaries. This vector placeholder is replaced by native runs at export.
+    monkeypatch.setattr(formula, 'formula_layout', lambda *args: dict(
+        body='<path d="M0 0H25V20H0Z"/>', width=25, height=20, baseline=16, left=0, advance=27))
+    outline_layout.cache_clear()
+    yield
+    outline_layout.cache_clear()
+
+
 @pytest.mark.skipif(not all(shutil.which(x) for x in ['libreoffice','pdftotext']), reason='Office renderer required')
-def test_libreoffice_inline_subscript_has_no_overlap_with_neighbouring_text(tmp_path):
+def test_libreoffice_inline_subscript_has_no_overlap_with_neighbouring_text(tmp_path,inline_script_layout):
     from lxml import etree
     r=region(r'Before \[\mathrm{EC}_{50}\] after',text_format='inline_math')
     store,p=project_at(tmp_path/'data',[r]);p['pages']=p['pages'][:1]
