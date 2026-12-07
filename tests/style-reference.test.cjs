@@ -21,13 +21,13 @@ test('a locked reference can guide selection and angle wrap remains close',()=>{
 test('invalid or preserved reference never expands selection',()=>{
   for(const r of [null,{...base,enabled:false},{...base,kind:'formula'},{...base,font_size:NaN},{...base,text:' '}])assert.deepEqual(B.similar([base],r),[]);
 });
-test('reference style copies face, integer size and stroke while preserving source, color and placement',()=>{
+test('reference style copies face, integer size, spacing and stroke while preserving source, color and placement',()=>{
   const target=make('target',{font_id:'other',font_label:'Other',font_size:39,stroke_width:0,letter_spacing:3,color:'#ab1234',x:200,y:100,rotation:7,source_rotation:7,color_mode:'multi',color_runs:[{start:0,end:2,color:'#aa1111'}],score:.8,fit_status:'fitted'});
   const before=structuredClone(target),result=B.fromReference([base,target],base,font);
   assert.equal(result.changes.length,1);assert.equal(result.changes[0].id,'target');
   const next={...target,...result.changes[0].patch};
-  for(const key of ['font_id','font_label','font_size','stroke_width'])assert.equal(next[key],base[key]);
-  for(const key of ['text','x','y','bbox','color','color_mode','color_runs','letter_spacing','rotation','source_rotation'])assert.deepEqual(next[key],before[key]);
+  for(const key of ['font_id','font_label','font_size','letter_spacing','stroke_width'])assert.equal(next[key],base[key]);
+  for(const key of ['text','x','y','bbox','color','color_mode','color_runs','rotation','source_rotation'])assert.deepEqual(next[key],before[key]);
   assert.equal(next.fit_status,'edited');assert.equal(next.score,null);assert.deepEqual(target,before);
 });
 test('reference copy excludes formulas, preserved, locked, empty text and the reference itself',()=>{
@@ -41,4 +41,23 @@ test('same reference style produces no change or undo action',()=>{
 test('unknown reference font fails before mutating any target',()=>{
   const rs=[base,make('other',{font_size:39})],before=structuredClone(rs);
   assert.throws(()=>B.fromReference(rs,base,undefined));assert.deepEqual(rs,before);
+});
+
+test('spacing-only differences and default zero are copied with integer rounding',()=>{
+  for(const [value,expected] of [[undefined,0],[0,0],[-1.5,-2],[2.5,3]]){
+    const reference={...base,letter_spacing:value},target=make('target',{letter_spacing:4});
+    const result=B.fromReference([reference,target],reference,font);
+    assert.equal(result.changes.length,1);
+    assert.equal(result.changes[0].patch.letter_spacing,expected);
+    assert.equal(target.letter_spacing,4);
+  }
+});
+test('reference unification clears all copied local overrides together and preserves colors',()=>{
+  const target=make('target',{style_text:base.text,style_runs:[{start:0,end:3,font_id:'other',font_size:50,letter_spacing:5,stroke_width:.8}],
+    color_mode:'multi',color_text:base.text,color_runs:[{start:0,end:3,color:'#ff0000'}]});
+  const before=structuredClone(target),result=B.fromReference([base,target],base,font);
+  const next={...target,...result.changes[0].patch};
+  assert.deepEqual(next.style_runs,[]);
+  assert.deepEqual(next.color_runs,before.color_runs);assert.equal(next.letter_spacing,base.letter_spacing);
+  assert.deepEqual(target,before);
 });

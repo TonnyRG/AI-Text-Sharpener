@@ -59,9 +59,12 @@
   }
   function fromReference(regions,reference,font){
     if(!referenceable(reference))throw new Error('请选择一处已启用的普通文字作为参考。');
-    const items=regions.filter(r=>r.id!==reference.id&&referenceable(r)),changes=new Map();
-    for(const [key,value] of [['font_id',reference.font_id],['font_size',reference.font_size],['stroke_width',reference.stroke_width||0]]){
+    // Plan against copies so clearing several local overrides accumulates,
+    // while the real regions remain untouched until preview succeeds.
+    const items=regions.filter(r=>r.id!==reference.id&&referenceable(r)).map(r=>({...r})),changes=new Map();
+    for(const [key,value] of [['font_id',reference.font_id],['font_size',reference.font_size],['letter_spacing',reference.letter_spacing??0],['stroke_width',reference.stroke_width||0]]){
       for(const change of plan(items,key,value,font).changes){
+        Object.assign(items.find(r=>r.id===change.id),change.patch);
         if(!changes.has(change.id))changes.set(change.id,{id:change.id,patch:{}});
         Object.assign(changes.get(change.id).patch,change.patch,{alignment_adjustment:null,size_normalization:null});
       }

@@ -15,8 +15,8 @@ const handler=source.slice(start,end+4);
 
 function harness(){
   const region=(id,extra={})=>({id,text:id,kind:'text',enabled:true,locked:false,
-    font_id:'regular',font_size:40,stroke_width:.15,x:20,y:30,...extra});
-  const original={id:'page-a',regions:[region('reference'),region('target',{font_id:'other',font_size:39,stroke_width:0})]};
+    font_id:'regular',font_size:40,letter_spacing:2,stroke_width:.15,x:20,y:30,...extra});
+  const original={id:'page-a',regions:[region('reference'),region('target',{font_id:'other',font_size:39,letter_spacing:5,stroke_width:0})]};
   const next={id:'page-b',regions:[region('another',{font_size:50})]};
   const button={},calls={history:[],dirty:0,requests:[],toasts:[]};
   let resolve,reject;
@@ -54,7 +54,7 @@ test('successful style validation applies once and stores one pre-change undo sn
   assert.equal(h.calls.history.length,1);
   assert.deepEqual(h.calls.history[0],{page:'page-a',regions:before});
   const target=h.original.regions[1];
-  assert.equal(target.font_id,'regular');assert.equal(target.font_size,40);assert.equal(target.stroke_width,.15);
+  assert.equal(target.font_id,'regular');assert.equal(target.font_size,40);assert.equal(target.stroke_width,.15);assert.equal(target.letter_spacing,2);
   assert.equal(h.calls.dirty,1);assert.equal(h.context.busy,false);
 });
 
