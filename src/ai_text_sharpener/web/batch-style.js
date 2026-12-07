@@ -7,7 +7,7 @@
     return regions.filter(r=>r.enabled&&!r.locked&&(!['font_id','letter_spacing'].includes(key)||r.kind!=='formula'));
   }
   function common(regions,key){
-    const items=targets(regions,key),values=items.map(r=>key==='color'&&r.color_mode==='multi'?null:(r[key]??defaults[key]));
+    const items=targets(regions,key),values=items.map(r=>(key==='color'&&r.color_mode==='multi'||r.style_text===r.text&&r.style_runs?.some(run=>key in run))?null:(r[key]??defaults[key]));
     return {count:items.length,mixed:values.some(v=>v===null||v!==values[0]),value:values[0]??null};
   }
   function plan(regions,key,value,font){
@@ -25,8 +25,10 @@
     }
     const changes=[];
     for(const r of targets(regions,key)){
-      if((r[key]??defaults[key])===value&&!(key==='color'&&r.color_mode==='multi'))continue;
+      const local=r.style_text===r.text&&r.style_runs?.some(run=>key in run);
+      if((r[key]??defaults[key])===value&&!(key==='color'&&r.color_mode==='multi')&&!local)continue;
       const patch={[key]:value,score:null,fit_status:'edited',alternatives:[],reviewed_signature:null};
+      if(local)patch.style_runs=r.style_runs.map(run=>{const copy={...run};delete copy[key];return copy;}).filter(run=>Object.keys(run).length>2);
       if(key==='rotation')patch.alignment_adjustment=null;
       if(key==='font_id')patch.font_label=font.label;
       if(key==='color')Object.assign(patch,{color_mode:'single',color_source:'manual',color_runs:[],color_text:'',color_note:'已批量统一颜色。'});

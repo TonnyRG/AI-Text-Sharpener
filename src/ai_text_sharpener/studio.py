@@ -34,6 +34,7 @@ from .alignment import align_page
 from .style_consistency import normalize_page
 from .geometry import source_frame
 from .fidelity import crop_evidence, fit_region
+from .rich_text import has_styles
 from .formula import fit_formula, recognize_formula
 from .studio_project import StudioStore, compose_page, export_pages, image_inputs, render_page, validate_regions
 from .studio_files import default_export_directory, directory_contents, export_destination, save_export, remember_directory
@@ -462,6 +463,8 @@ class Studio:
             try:
                 region.update(fit_region(image, region, font_ids,
                     lambda msg: progress(f"{idx+1}/{len(selected)} · {msg}", percent)))
+                if has_styles(region):
+                    region.update(score=None, fit_status="edited")
                 if region.get("enabled") and region.get("color_source") != "manual":
                     try:
                         region.update(recover_colors(image, region))
@@ -532,11 +535,11 @@ class Handler(BaseHTTPRequestHandler):
         try:
             url = urlparse(self.path)
             query = {k: v[0] for k, v in parse_qs(url.query).items()}
-            if url.path in {"/", "/app.js", "/canvas-geometry.js", "/review.js", "/color-runs.js", "/batch-style.js", "/app.css", "/icon.svg"}:
+            if url.path in {"/", "/app.js", "/canvas-geometry.js", "/review.js", "/color-runs.js", "/text-styles.js", "/batch-style.js", "/app.css", "/icon.svg"}:
                 name = "index.html" if url.path == "/" else url.path[1:]
                 mime = {"index.html": "text/html; charset=utf-8", "app.js": "text/javascript; charset=utf-8",
                         "canvas-geometry.js": "text/javascript; charset=utf-8", "review.js": "text/javascript; charset=utf-8", "color-runs.js": "text/javascript; charset=utf-8",
-                        "batch-style.js": "text/javascript; charset=utf-8", "app.css": "text/css; charset=utf-8", "icon.svg": "image/svg+xml"}[name]
+                        "text-styles.js": "text/javascript; charset=utf-8", "batch-style.js": "text/javascript; charset=utf-8", "app.css": "text/css; charset=utf-8", "icon.svg": "image/svg+xml"}[name]
                 self.send_data((WEB / name).read_bytes(), mime)
             elif url.path == "/api/boot":
                 self.send_data({"token": self.app.token, "version": "0.4.0", "projects": self.app.store.listing(),

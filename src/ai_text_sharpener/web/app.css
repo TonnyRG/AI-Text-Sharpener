@@ -98,3 +98,16 @@ body.busy #multiSelection{pointer-events:none;opacity:.65}
 /* Keep routine guidance in tooltips/help, reserving inline text for state. */
 .topbar #helpBtn{margin-left:auto}
 .canvas-foot #canvasHint:empty,#batchScope:empty,#regionReviewHint:empty,.library-foot:has(#saveState:empty){display:none}
+
+/* Compact contextual typography panel; never participates in canvas layout. */
+.text-style-menu{position:fixed;z-index:1000;width:320px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;padding:14px;border:1px solid var(--border,#d9dee5);border-radius:12px;background:var(--panel,#fff);box-shadow:0 10px 40px #0003;}
+.text-style-menu[hidden]{display:none;}
+.text-style-head,.text-style-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.text-style-head{margin-bottom:10px;}
+.text-style-head strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.text-style-menu .field{margin-bottom:10px;}
+.text-style-menu select,.text-style-menu input{width:100%;min-width:0;}
+.text-style-menu input[type=color]{width:34px;flex:0 0 34px;padding:2px;}
+.text-style-menu .color-control{display:flex;gap:4px;}
+.text-style-menu .inline-error{margin:4px 0 10px;}
+.text-style-menu button{white-space:nowrap;}

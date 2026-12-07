@@ -122,15 +122,24 @@ const CanvasGeometry = {
     [dx,dy]=[c*dx+s*dy,-s*dx+c*dy];
     const west=corner.includes('w'), north=corner.includes('n');
     const desired=((w+(west?-dx:dx))*w+(h+(north?-dy:dy))*h)/(w*w+h*h);
-    const limit=Math.min(1000/start.font_size,
+    const locals=start.style_text===start.text?(start.style_runs||[]):[];
+    const limit=Math.min(...locals.map(r=>Math.min(r.font_size?1000/r.font_size:Infinity,r.stroke_width?12/r.stroke_width:Infinity,r.letter_spacing?300/Math.abs(r.letter_spacing):Infinity)),1000/start.font_size,
       start.stroke_width>0?12/start.stroke_width:Infinity,
       start.letter_spacing?300/Math.abs(start.letter_spacing):Infinity);
-    const font_size=Math.max(4,Math.min(Math.floor(limit*start.font_size),CanvasGeometry.roundStyle(start.font_size*desired)));
+    const minimum=Math.max(4,...locals.filter(r=>r.font_size).map(r=>Math.ceil(4*start.font_size/r.font_size)));
+    const font_size=Math.max(minimum,Math.min(Math.floor(limit*start.font_size),CanvasGeometry.roundStyle(start.font_size*desired)));
     const scale=font_size/start.font_size;
     const spacing=Math.max(-300,Math.min(300,CanvasGeometry.roundStyle((start.letter_spacing||0)*scale)));
     const width=Math.max(1,w*scale+(spacing-(start.letter_spacing||0)*scale)*Math.max(0,Array.from(start.text||'').length-1));
     const height=h*scale,ax=(west?1:-1)*(w-width)/2,ay=(north?1:-1)*(h-height)/2;
-    return {x:start.x+(w-width)/2+c*ax-s*ay,y:start.y+(h-height)/2+s*ax+c*ay,
+    const localPatch=locals.length?{style_runs:locals.map(run=>{
+      const copy={...run};
+      if('font_size' in copy)copy.font_size=Math.max(4,Math.min(1000,CanvasGeometry.roundStyle(copy.font_size*scale)));
+      if('letter_spacing' in copy)copy.letter_spacing=Math.max(-300,Math.min(300,CanvasGeometry.roundStyle(copy.letter_spacing*scale)));
+      if('stroke_width' in copy)copy.stroke_width=Math.min(12,copy.stroke_width*scale);
+      return copy;
+    })}:{};
+    return {...localPatch,x:start.x+(w-width)/2+c*ax-s*ay,y:start.y+(h-height)/2+s*ax+c*ay,
       ink_width:width, ink_height:height, font_size,
       letter_spacing:spacing,
       stroke_width:Math.min(12,(start.stroke_width||0)*scale)};

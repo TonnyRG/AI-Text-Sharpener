@@ -24,6 +24,7 @@ from .geometry import normalize_style
 from .fidelity import erase_regions, automatic_fit_failure
 from .formula import formula_layout, overlaps
 from .colors import region_layout, validate_colors
+from .rich_text import validate_styles
 from .typography import font_catalog, svg_document
 
 from .retouch import retouch_background
@@ -258,6 +259,7 @@ def validate_regions(regions, width, height):
             raise ValueError("无效文字颜色。")
         normalize_style(region)
         validate_colors(region)
+        validate_styles(region)
         if region.get("erase_mode", "gradient") not in {"gradient", "inpaint", "none"}:
             raise ValueError("无效背景修复方式。")
 

@@ -30,6 +30,7 @@
     // Read-only compatibility with acknowledgments saved by older versions.
     // The UI no longer creates acknowledgments.
     const keys=['text','latex','kind','font_id','font_label','font_size','letter_spacing','stroke_width','color','color_runs','color_text','color_mode','x','y','bbox','enabled','erase_mode','score','confidence'];
+    if(r.style_runs?.length)keys.push('style_runs','style_text');
     if(r.rotation||r.source_rotation||r.source_quad)keys.push('rotation','source_rotation','source_quad');
     // Derived ink sizes are omitted: preview refreshes must not undo acceptance.
     const others=(page.regions||[]).filter(o=>o.id!==r.id&&o.enabled&&(o.text?.trim()||o.latex?.trim())&&overlaps(r,o))

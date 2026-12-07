@@ -10,6 +10,7 @@ from .fidelity import crop_evidence
 from .geometry import source_frame
 from .inline_math import region_has_inline_math
 from .typography import outline_layout
+from .rich_text import has_styles, styled_layout
 
 
 def validate_colors(region):
@@ -37,6 +38,8 @@ def region_layout(region):
         colors = [None] * len(region["text"])
         for run in region.get("color_runs", []):
             colors[run["start"]:run["end"]] = [run["color"]] * (run["end"] - run["start"])
+    if has_styles(region):
+        return styled_layout(region, colors)
     return outline_layout(region["font_id"], region["text"], region["font_size"],
                           region.get("letter_spacing", 0), region.get("stroke_width", 0), tuple(colors),
                           inline_math=region_has_inline_math(region))
@@ -52,6 +55,8 @@ def recover_colors(image, region):
     if region.get("kind") == "formula" or not region.get("text", "").strip():
         return {"color_note": "公式或空文字不参与多色提取。"}
     text = region["text"]
+    if has_styles(region):
+        return {"color_note": "已设置局部文字样式，请手动设置片段颜色。"}
     if region_has_inline_math(region):
         return {"color_note": "内嵌公式请手动设置片段颜色。"}
     original = region.get("original_text", "")

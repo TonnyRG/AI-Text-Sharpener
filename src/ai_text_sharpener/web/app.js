@@ -388,6 +388,7 @@ function renderGeometryFields(r) {
     $(id).value=['font_size','letter_spacing'].includes(key)?Math.round((r[key]||0)*100)/100:rounded(r[key]||0);
 }
 function renderInspector() {
+  closeTextStyleMenu();
   const r=region(),count=selection().length;
   $('noSelection').hidden=!!r;$('properties').hidden=!r||count>1;
   $('multiSelection').hidden=count<2;$('selectionCount').textContent=`已选中 ${count} 个文字区域`;
@@ -428,19 +429,20 @@ function renderFitStatus(r) {
 }
 function changeField(id,key,convert=v=>v) {
   $(id).addEventListener('input',()=>{
-    const r=region();if(!r||busy)return; const raw=$(id).type==='checkbox'?$(id).checked:$(id).value;
+    const r=region();if(!r||busy)return; closeTextStyleMenu();const raw=$(id).type==='checkbox'?$(id).checked:$(id).value;
     const integerStyle=['font_size','letter_spacing'].includes(key);
     if($(id).type==='number'&&(raw===''||!$(id).checkValidity()&&!(integerStyle&&$(id).validity.stepMismatch&&!$(id).validity.rangeUnderflow&&!$(id).validity.rangeOverflow)))return;
     const value=convert(raw); if(typeof value==='number'&&!Number.isFinite(value))return;
     if(integerStyle)$(id).value=value;
-    if(r[key]===value&&(key!=='text'||r.text_format==='inline_math'))return;
-    history(['text','latex','font_size','letter_spacing','stroke_width','x','y','rotation','source_rotation'].includes(key)?id:null);r[key]=value;
+    if(r[key]===value&&(key!=='text'||r.text_format==='inline_math')&&!(r.style_text===r.text&&r.style_runs?.some(run=>key in run)))return;
+    const localStylePatch=key==='text'?TextStyles.edit(r,String(value).replace(/[\r\n]+/g,' ')):
+      TextStyles.clearKeys(r,[key]);
+    history(['text','latex','font_size','letter_spacing','stroke_width','x','y','rotation','source_rotation'].includes(key)?id:null);r[key]=value;Object.assign(r,localStylePatch);
     if(['text','latex','font_id','font_size','letter_spacing','stroke_width','x','y','rotation','source_rotation'].includes(key)){r.score=null;r.fit_status='edited';r.alternatives=[];$('alternatives').replaceChildren();$('alternativesPanel').hidden=true;}
     if(key==='enabled'){r.preserve_original=!value;if(value)r.fit_status='edited';delete r.reviewed_signature;}
     if(key==='text'){
       r.text=r.text.replace(/[\r\n]+/g,' ');r.text_format='inline_math';
-      r.color_mode='single';r.color_runs=[];r.color_text='';
-      r.color_note='文字内容已改动，请重新设置分色。';renderColorControls();
+      renderColorControls();
     }
     if(key==='color'){$('colorValue').textContent=value.toUpperCase();r.color_mode='single';r.color_source='manual';r.color_note='已统一整行颜色。';renderColorControls();}
     $('recognizeTextBtn').disabled=busy||!canRescanText(r);
@@ -1084,3 +1086,84 @@ $('applySelectionColor').onclick=safeRun(()=>{
   const start=Array.from(r.text.slice(0,field.selectionStart)).length,end=Array.from(r.text.slice(0,field.selectionEnd)).length;
   const patch=ColorRuns.apply(r,start,end,$('selectionColor').value);history();Object.assign(r,patch);markDirty();renderColorControls();renderRegions();
 });
+
+
+// Selection is captured before the context menu takes focus. Draft controls do
+// not mutate the project; successful validation commits one reversible change.
+let textStyleContext=null;
+const spanFields={spanFont:'font_id',spanSize:'font_size',spanSpacing:'letter_spacing',spanStroke:'stroke_width'};
+function closeTextStyleMenu(restore=false){
+  const context=textStyleContext;textStyleContext=null;$('textStyleMenu').hidden=true;
+  if(restore&&context&&region()===context.region){
+    $('textField').focus();$('textField').setSelectionRange(context.start16,context.end16);
+  }
+}
+function spanFontOptions(){
+  if(!textStyleContext)return;
+  const r=textStyleContext.region,value=textStyleContext.draft.font_id??TextStyles.common(r,textStyleContext.start,textStyleContext.end,'font_id');
+  const query=$('spanFontSearch').value.trim().toLowerCase();
+  $('spanFont').replaceChildren(new Option(value===null?'多种':'选择字体',''));
+  for(const f of fonts)if(f.id===value||!query||f.label.toLowerCase().includes(query))$('spanFont').add(new Option(f.label,f.id));
+  $('spanFont').value=value??'';
+}
+function openTextStyleMenu(evt){
+  const r=region(),field=$('textField');
+  if(!r||busy||r.locked||!r.enabled||r.kind==='formula'||field.selectionStart===field.selectionEnd)return;
+  evt.preventDefault();
+  const selected=TextStyles.selection(r,field.selectionStart,field.selectionEnd);
+  textStyleContext={...selected,region:r,project,page:page(),mutation,text:r.text,draft:{}};
+  field.setSelectionRange(selected.start16,selected.end16);
+  $('textStyleTitle').textContent=Array.from(r.text).slice(selected.start,selected.end).join('');
+  $('spanFontSearch').value='';spanFontOptions();
+  for(const [id,key] of Object.entries(spanFields))if(key!=='font_id'){
+    const value=TextStyles.common(r,selected.start,selected.end,key);
+    $(id).value=value??'';$(id).placeholder=value===null?'多种':'';
+  }
+  const color=TextStyles.common(r,selected.start,selected.end,'color');
+  $('spanColor').value=color||r.color;$('spanColorText').value=color||'';$('spanColorText').placeholder=color?'#RRGGBB':'多种';
+  $('spanError').hidden=true;$('textStyleMenu').hidden=false;
+  const rect=field.getBoundingClientRect(),menu=$('textStyleMenu');
+  const x=evt.clientX||rect.left+8,y=evt.clientY||rect.bottom;
+  menu.style.left=Math.max(8,Math.min(x,innerWidth-menu.offsetWidth-8))+'px';
+  menu.style.top=Math.max(8,Math.min(y,innerHeight-menu.offsetHeight-8))+'px';
+  $('spanSize').focus();
+}
+$('textField').addEventListener('contextmenu',safeRun(openTextStyleMenu));
+$('spanFontSearch').oninput=spanFontOptions;
+for(const [id,key] of Object.entries(spanFields))$(id).addEventListener('input',()=>{
+  if(textStyleContext)textStyleContext.draft[key]=$(id).value;
+});
+$('spanColor').oninput=()=>{if(textStyleContext){textStyleContext.draft.color=$('spanColor').value;$('spanColorText').value=$('spanColor').value;}};
+$('spanColorText').oninput=()=>{if(textStyleContext){const value=$('spanColorText').value.trim();textStyleContext.draft.color=value;if(/^#[0-9a-f]{6}$/i.test(value))$('spanColor').value=value;}};
+$('closeTextStyle').onclick=()=>closeTextStyleMenu(true);
+document.addEventListener('pointerdown',evt=>{if(textStyleContext&&!$('textStyleMenu').contains(evt.target))closeTextStyleMenu();});
+window.addEventListener('resize',()=>closeTextStyleMenu());
+$('textStyleMenu').addEventListener('keydown',evt=>{
+  if(evt.key==='Escape'){evt.preventDefault();evt.stopPropagation();closeTextStyleMenu(true);}
+  if(evt.key==='Enter'&&evt.target.tagName!=='SELECT'&&evt.target.tagName!=='BUTTON'){evt.preventDefault();$('applySpanStyle').click();}
+});
+async function applyTextStyle(reset=false){
+  const context=textStyleContext;
+  if(!context||busy)return;
+  const current=()=>textStyleContext===context&&project===context.project&&page()===context.page&&
+    region()===context.region&&mutation===context.mutation&&region().text===context.text&&!region().locked;
+  if(!current()){closeTextStyleMenu();return;}
+  const r=context.region;
+  try{
+    if(!reset&&!Object.keys(context.draft).length){closeTextStyleMenu(true);return;}
+    const patch=TextStyles.apply(r,context.start,context.end,context.draft,{reset});
+    Object.assign(patch,{score:null,fit_status:'edited',alternatives:[],reviewed_signature:null});
+    const candidate=clone(page().regions);Object.assign(candidate.find(item=>item.id===r.id),patch);
+    $('spanError').hidden=true;setBusy(true);$('applySpanStyle').disabled=true;$('resetSpanStyle').disabled=true;
+    try{await api('/api/preview',{project_id:project.id,page_id:pageId,regions:candidate,retouch_strokes:clone(page().retouch_strokes||[])});}
+    finally{setBusy(false);$('applySpanStyle').disabled=false;$('resetSpanStyle').disabled=false;}
+    if(!current())return;
+    history();Object.assign(r,patch);closeTextStyleMenu(true);
+    markDirty();renderRegions();renderColorControls();renderFitStatus(r);
+  }catch(error){
+    if(textStyleContext===context){$('spanError').textContent=error.message;$('spanError').hidden=false;}
+    else throw error;
+  }
+}
+$('applySpanStyle').onclick=safeRun(()=>applyTextStyle());
+$('resetSpanStyle').onclick=safeRun(()=>applyTextStyle(true));
