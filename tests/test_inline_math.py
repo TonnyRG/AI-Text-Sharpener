@@ -283,3 +283,42 @@ def test_solid_math_covers_only_source_rectangle_and_survives_reopen(tmp_path, f
     reopened['regions'][0]['erase_color'] = '#not-rgb'
     with pytest.raises(ValueError, match='底色'):
         compose_page(store.directory(project['id']), reopened)
+
+
+def test_formula_cover_masks_crossing_text_and_protected_crop_in_preview_and_pptx(tmp_path, face, math_renderer):
+    store = StudioStore(tmp_path)
+    project = store.create('crossing formula selection')
+    store.add_images(project, [('page', Image.new('RGB', (200, 100), '#334455'))])
+    directory = store.directory(project['id'])
+    page = project['pages'][0]
+    neighbor = dict(text_region(face, 'MMMM'), bbox=[10, 10, 120, 40], x=10, y=10)
+    protected = dict(neighbor, id='protected', bbox=[75, 40, 60, 30],
+                     enabled=False, preserve_original=True, legacy_formula_bounds=True)
+    # Keep the old text clear of the legacy source box but cross both with the cover.
+    neighbor['bbox'][3] = 28
+    page['regions'] = [neighbor, protected]
+    def pixels():
+        _, png = render_page(directory, page)
+        return np.array(Image.open(io.BytesIO(png)).convert('RGB'))
+    before = pixels()
+    cover = dict(text_region(face, r'\[x_2\]'), id='replacement', bbox=[42, 10, 58, 50],
+                 x=50, y=25, color='#cc0000', erase_mode='solid', erase_color='#ffeebb',
+                 formula_cover=True)
+    page['regions'].append(cover)
+    after = pixels()
+    expected = before.copy()
+    expected[10:60, 42:100] = [255, 238, 187]
+    # Only the new formula's small ink area can differ from this exact composite.
+    assert np.any(np.all(after[25:52, 50:83] == [204, 0, 0], axis=2))
+    expected[25:52, 50:83] = after[25:52, 50:83]
+    np.testing.assert_array_equal(after, expected)
+    assert np.any(np.all(before[10:39, 42:100] == [0, 0, 0], axis=2))
+    for mode in ('editable', 'outlines'):
+        path = export_pages(directory, project, format='pptx', text_mode=mode)
+        with zipfile.ZipFile(path) as package:
+            slide = etree.fromstring(package.read('ppt/slides/slide1.xml'))
+        shapes = slide.xpath('//*[local-name()="spTree"]/*')
+        [index] = [i for i, shape in enumerate(shapes)
+                   if shape.xpath('.//*[local-name()="srgbClr" and @val="FFEEBB"]')]
+        assert etree.QName(shapes[index - 1]).localname == 'pic'
+        assert shapes[index + 1].xpath('.//*[local-name()="srgbClr" and @val="CC0000"]')

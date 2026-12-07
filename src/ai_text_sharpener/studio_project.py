@@ -355,6 +355,7 @@ def compose_page(directory: Path, page: dict):
     validate_regions(page["regions"], page["width"], page["height"])
     formulas = [r for r in page["regions"] if r.get("kind") == "formula" or r.get('legacy_formula_bounds')]
     enabled, layouts = [], {}
+    cover_ids = {r["id"] for r in page["regions"] if r.get("formula_cover") and r.get("erase_mode") == "solid"}
     for region in page["regions"]:
         if not region.get("enabled", True):
             continue
@@ -362,7 +363,8 @@ def compose_page(directory: Path, page: dict):
             layout = formula_layout(region.get("latex", ""), region["font_size"], region.get("stroke_width", 0))
         else:
             # Old/manual OCR fragments must not erase or paint over a formula.
-            if not region.get('legacy_formula_bounds') and any(overlaps(region["bbox"], f["bbox"]) for f in formulas):
+            if (region["id"] not in cover_ids and not region.get('legacy_formula_bounds')
+                    and any(overlaps(region["bbox"], f["bbox"]) for f in formulas)):
                 continue
             if not region["text"].strip():
                 enabled.append(region)
@@ -376,7 +378,7 @@ def compose_page(directory: Path, page: dict):
     background = retouch_background(erase_regions(source, repairs), page.get("retouch_strokes", []))
     # Solid covers belong to the source rectangle, even when the new ink moves.
     for r in enabled:
-        if r.get("erase_mode") == "solid":
+        if r.get("erase_mode") == "solid" and r["id"] not in cover_ids:
             x, y, w, h = r["bbox"]
             left, top = max(0, math.floor(x)), max(0, math.floor(y))
             right = max(0, math.ceil(x + w))
@@ -385,17 +387,21 @@ def compose_page(directory: Path, page: dict):
     buf = io.BytesIO()
     Image.fromarray(background).save(buf, format="PNG")
     body = [f'<image width="{page["width"]}" height="{page["height"]}" xlink:href="data:image/png;base64,{base64.b64encode(buf.getvalue()).decode()}"/>']
-    for region in enabled:
+    def append_ink(region):
         if region["id"] not in layouts:
             region["ink_width"] = region["ink_height"] = 0
-            continue
+            return
         layout = layouts[region["id"]]
         region["ink_width"] = round(layout["width"], 2)
         region["ink_height"] = round(layout["height"], 2)
         rotation = region.get("rotation",0)
         turn = f' rotate({rotation} {layout["width"]/2} {layout["height"]/2})' if rotation else ''
         body.append(f'<g data-region-id="{escape(region["id"], quote=True)}" transform="translate({region["x"]} {region["y"]}){turn}" fill="{region["color"]}" color="{region["color"]}">{layout["body"]}</g>')
-    # Explicit preservation restores the complete source crop last, even when
+
+    for region in enabled:
+        if region["id"] not in cover_ids:
+            append_ink(region)
+    # Explicit preservation restores the complete source crop, even when
     # a neighboring erase mask or manually moved text overlaps it.
     for region in page["regions"]:
         if region.get("enabled") or not (region.get("kind") == "formula" or region.get("preserve_original")):
@@ -406,6 +412,15 @@ def compose_page(directory: Path, page: dict):
             continue
         buffer=io.BytesIO();Image.fromarray(source[y0:y1,x0:x1]).save(buffer,format="PNG")
         body.append(f'<image x="{x0}" y="{y0}" width="{x1-x0}" height="{y1-y0}" xlink:href="data:image/png;base64,{base64.b64encode(buffer.getvalue()).decode()}"/>')
+    # Paint each manual replacement over existing text and protected source crops.
+    for region in enabled:
+        if region["id"] in cover_ids:
+            x, y, w, h = region["bbox"]
+            left, top = math.floor(x), math.floor(y)
+            width, height = math.ceil(x + w) - left, math.ceil(y + h) - top
+            color = region.get("erase_color", "#ffffff")
+            body.append(f'<rect x="{left}" y="{top}" width="{width}" height="{height}" fill="{color}"/>')
+            append_ink(region)
     return svg_document(page["width"], page["height"], "".join(body))
 
 

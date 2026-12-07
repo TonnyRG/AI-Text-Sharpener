@@ -895,15 +895,7 @@ function formulaFragments(box,regions){
   const [x,y,w,h]=box;
   return regions.filter(r=>{
     const [rx,ry,rw,rh]=r.bbox;
-    const right=rx+rw,bottom=ry+rh;
-    const contained=rx>=x&&ry>=y&&right<=x+w&&bottom<=y+h;
-    const overlapX=Math.min(x+w,right)-Math.max(x,rx);
-    const overlapY=Math.min(y+h,bottom)-Math.max(y,ry);
-    // OCR bounds include padding; a touching edge doesn't select a neighboring line.
-    if(!contained&&(overlapX<=Math.min(3,rw/2)||overlapY<=Math.min(3,rh/2)))return false;
-    if(r.locked)throw new Error('选区包含锁定区域，请先解锁或调整范围。');
-    if(!contained)throw new Error('选区切到了已有文字框，请框住整个公式并避开相邻文字。');
-    return true;
+    return !r.locked&&rx>=x&&ry>=y&&rx+rw<=x+w&&ry+rh<=y+h;
   });
 }
 
@@ -925,7 +917,7 @@ async function applyFormulaBox(){
     const [x,y,w,h]=draft.box;
     const r={id:crypto.randomUUID().replaceAll('-','').slice(0,12),text:'\\['+latex+'\\]',original_text:'',
       text_format:'inline_math',bbox:draft.box,x,y,font_id:fonts[0].id,font_size:64,letter_spacing:0,
-      color:'#182029',enabled:true,locked:false,erase_mode:'solid',erase_color:$('formulaFill').value,
+      color:'#182029',enabled:true,locked:false,formula_cover:true,erase_mode:'solid',erase_color:$('formulaFill').value,
       score:null,fit_status:'edited'};
     const candidate=page().regions.filter(item=>!replaced.has(item)).concat(r);
     $('formulaSource').readOnly=true;$('formulaFill').disabled=true;

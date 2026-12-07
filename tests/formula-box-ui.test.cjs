@@ -40,11 +40,17 @@ test('one authored formula replaces only selected fragments, centered and sized 
   assert.equal(r.erase_color,'#ffeebb');assert.equal(r.erase_mode,'solid');
   assert.deepEqual([r.x,r.y,r.font_size],[10,22.5,32]);
 });
-test('invalid input, clipped or locked fragments, and cancellation during layout preserve the draft page',async()=>{
+test('crossing and locked OCR objects survive replacement without blocking the formula',async()=>{
+  const e=editor();
+  e.original[0].bbox=[0,28,45,20];e.original[1].locked=true;
+  await e.apply();
+  assert.deepEqual(e.page.regions.slice(0,3),e.original);
+  assert.equal(e.page.regions.at(-1).formula_cover,true);
+  assert.deepEqual(e.events,['preview','history','dirty']);
+});
+test('invalid input and cancellation during layout preserve the draft page',async()=>{
   for(const change of [
     e=>{e.fields.formulaSource.value='';},
-    e=>{e.original[0].locked=true;},
-    e=>{e.original[0].bbox=[0,28,45,20];},
     e=>{e.ctx.api=async()=>{throw new Error('invalid LaTeX');};},
     e=>{e.ctx.api=async()=>{e.fields.formulaBoxDialog.close();return {regions:[]};};},
   ]){
