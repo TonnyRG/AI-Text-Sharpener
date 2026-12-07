@@ -38,7 +38,7 @@
     </div>
     <div id="editor" class="editor" hidden>
       <div class="viewbar">
-        <div class="canvas-tools" role="group" aria-label="画布编辑工具"><button id="selectBtn" class="active" aria-pressed="true" title="空白处拖动框选；框内移动、四角缩放、圆点旋转；点击空白取消选择">选择 / 移动</button><button id="drawBtn" aria-pressed="false" title="在原图上框选要重绘的文字">＋ 添加文字</button><button id="areaScanBtn" aria-pressed="false" title="在原图上拖出要重新识别的范围">框选识别</button><button id="brushBtn" aria-pressed="false" title="涂抹背景残影，松开修复，Ctrl+Z 撤销">擦除笔刷</button><label title="笔刷直径（原图像素）">笔刷 <input id="brushSize" type="number" min="2" max="200" step="2" value="24" style="width:58px" aria-label="笔刷直径"></label></div>
+        <div class="canvas-tools" role="group" aria-label="画布编辑工具"><button id="selectBtn" class="active" aria-pressed="true" title="空白处拖动框选；框内移动、四角缩放、圆点旋转；点击空白取消选择">选择 / 移动</button><button id="drawBtn" aria-pressed="false" title="在原图上框选要重绘的文字">＋ 添加文字</button><button id="areaScanBtn" aria-pressed="false" title="在原图上拖出要重新识别的范围">框选识别</button><button id="formulaBoxBtn" aria-pressed="false" title="框住完整公式，用底色覆盖选区并输入 LaTeX">框选公式</button><button id="brushBtn" aria-pressed="false" title="涂抹背景残影，松开修复，Ctrl+Z 撤销">擦除笔刷</button><label title="笔刷直径（原图像素）">笔刷 <input id="brushSize" type="number" min="2" max="200" step="2" value="24" style="width:58px" aria-label="笔刷直径"></label></div>
         <div class="view-tools"><div class="segmented" id="viewModes" role="group" aria-label="画布视图"><button data-mode="original" class="active">原图</button><button data-mode="result">重绘</button></div><button id="peekBtn" title="按住查看原图，松开返回；也可用键盘空格或回车" disabled>按住看原图</button></div>
       </div>
       <div id="viewport" class="viewport"><div id="sheet" class="sheet"><img id="sourceImage" alt="原始图片" draggable="false"><img id="resultImage" alt="文字重绘结果" draggable="false" hidden><div id="liveResult" aria-label="实时重绘结果" hidden></div><svg id="overlay" aria-label="文字区域画布"></svg></div></div>
@@ -149,7 +149,7 @@
           <button id="editBoxBtn" class="full-width" type="button" aria-pressed="false">调整原字擦除范围</button>
           <div class="two-col"><label class="field">框 X<input id="boxXField" type="number" min="0" step="any"></label><label class="field">框 Y<input id="boxYField" type="number" min="0" step="any"></label></div>
           <div class="two-col"><label class="field">宽度<input id="boxWField" type="number" min="3" step="any"></label><label class="field">高度<input id="boxHField" type="number" min="3" step="any"></label></div>
-          <label class="field">原图文字角度 <span>°</span><input id="sourceRotationField" title="原图中的文字方向，用于匹配与擦除；不会随重绘文字旋转改变" type="number" min="-180" max="180" step="1" value="0"></label><label class="field">背景处理<select id="eraseField"><option value="gradient">纯色 / 渐变补全</option><option value="inpaint">纹理局部修复</option><option value="none">保留背景，仅叠字</option></select></label>
+          <label class="field">原图文字角度 <span>°</span><input id="sourceRotationField" title="原图中的文字方向，用于匹配与擦除；不会随重绘文字旋转改变" type="number" min="-180" max="180" step="1" value="0"></label><label class="field">背景处理<select id="eraseField"><option value="gradient">纯色 / 渐变补全</option><option value="inpaint">纹理局部修复</option><option value="solid">纯色覆盖选区</option><option value="none">保留背景，仅叠字</option></select></label><label id="eraseColorLabel" class="color-field" hidden>覆盖底色<input id="eraseColorField" type="color" value="#ffffff"></label>
 
         </div>
       </details>
@@ -167,6 +167,13 @@
   <div class="text-style-actions"><button id="resetSpanStyle">清除所选样式</button><button id="applySpanStyle" class="primary">应用</button></div>
 </div>
 <div id="toast" class="toast" role="status" hidden></div>
+<dialog id="formulaBoxDialog" aria-labelledby="formulaBoxTitle">
+  <div class="dialog-head"><h2 id="formulaBoxTitle">用 LaTeX 替换选区</h2></div>
+  <label class="field">LaTeX 公式<textarea id="formulaSource" rows="3" spellcheck="false" autofocus placeholder="Q = \log_{10}\left(\frac{E_{\max}}{EC_{50}}\right)"></textarea></label>
+  <label class="color-field">覆盖底色<input id="formulaFill" type="color" value="#ffffff"></label>
+  <p id="formulaBoxError" class="inline-error" role="alert" hidden></p>
+  <div class="dialog-actions"><button id="cancelFormulaBox">取消</button><button id="applyFormulaBox" class="primary">应用公式</button></div>
+</dialog>
 <dialog id="colorsDialog" aria-labelledby="colorsTitle"><div class="dialog-head"><h2 id="colorsTitle">恢复多色文字</h2><button id="closeColors" class="icon-btn" aria-label="关闭颜色恢复">×</button></div><div class="dialog-actions"><button id="colorsCurrent">当前页</button><button id="colorsAll" class="primary">全部页面</button></div></dialog>
 <dialog id="reviewDialog" aria-labelledby="reviewTitle">
   <div class="dialog-head"><h2 id="reviewTitle">异常区域集中复核</h2><button id="closeReview" class="icon-btn" aria-label="关闭复核">×</button></div>

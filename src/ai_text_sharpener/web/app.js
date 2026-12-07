@@ -14,6 +14,7 @@ let editingBox = false, peeking = false;
 let exportNameProject=null, workspaceView='active', workspaceData={projects:[],trash:[]};
 let folderState=null, folderRequest=0, exportPending=false;
 let draggedPageId=null;
+let formulaDraft=null;
 const liveLayers = new Map();
 const page = () => project?.pages.find(p => p.id === pageId);
 const region = () => page()?.regions.find(r => r.id === selectedId);
@@ -47,7 +48,7 @@ for(const list of document.querySelectorAll('[data-tabs]')){
 
 function updateCanvasTools(){
   document.body.classList.toggle('drawing-mode',!!drawingTool);
-  for(const [id,active] of [['selectBtn',!drawingTool&&!editingBox],['drawBtn',drawingTool==='add'],['areaScanBtn',drawingTool==='scan'],['brushBtn',drawingTool==='brush']]){
+  for(const [id,active] of [['selectBtn',!drawingTool&&!editingBox],['drawBtn',drawingTool==='add'],['areaScanBtn',drawingTool==='scan'],['formulaBoxBtn',drawingTool==='formula'],['brushBtn',drawingTool==='brush']]){
     $(id).classList.toggle('active',active);
     $(id).setAttribute('aria-pressed',String(active));
   }
@@ -82,8 +83,8 @@ function safeRun(fn) { return (...args) => Promise.resolve().then(() => fn(...ar
 function setBusy(value) {
   if(value&&drawingTool){cancelCanvasPointer();drawingTool=null;updateCanvasTools();}
   busy = value; document.body.classList.toggle('busy', value);
-  for (const id of ['colorsBtn','reviewBtn','analyzeBtn','analyzeAllBtn','exportBtn','previewBtn','peekBtn','drawBtn','areaScanBtn','brushBtn','importBtn','newBtn','manageWorkspacesBtn','projectSelect','demoBtn','fitBtn','fitFontBtn','confirmExport','jsonExport']) {
-    $(id).disabled = value || (['colorsBtn','reviewBtn','analyzeBtn','analyzeAllBtn','exportBtn','previewBtn','peekBtn','drawBtn','areaScanBtn','brushBtn'].includes(id) && !page());
+  for (const id of ['colorsBtn','reviewBtn','analyzeBtn','analyzeAllBtn','exportBtn','previewBtn','peekBtn','drawBtn','areaScanBtn','formulaBoxBtn','brushBtn','importBtn','newBtn','manageWorkspacesBtn','projectSelect','demoBtn','fitBtn','fitFontBtn','confirmExport','jsonExport']) {
+    $(id).disabled = value || (['colorsBtn','reviewBtn','analyzeBtn','analyzeAllBtn','exportBtn','previewBtn','peekBtn','drawBtn','areaScanBtn','formulaBoxBtn','brushBtn'].includes(id) && !page());
   }
   for(const button of $('workspaceList').querySelectorAll('button'))button.disabled=value;
   renderReviewActions();for(const id of ['recoverColorBtn','singleColorBtn','applySelectionColor'])$(id).disabled=value||!!region()?.locked; if($('reviewDialog').open)renderReviewList();
@@ -548,6 +549,7 @@ function renderInspector() {
   renderGeometryFields(r);$('colorField').value=r.color;
   renderBoxFields();
   $('colorValue').textContent=r.color.toUpperCase(); $('eraseField').value=r.erase_mode||'gradient';
+  $('eraseColorLabel').hidden=r.erase_mode!=='solid';$('eraseColorField').value=r.erase_color||'#ffffff';
   $('scoreText').textContent=r.score==null?'':`相似度 ${(r.score*100).toFixed(1)}`;
   $('fitNote').textContent=r.fit_note||'可尝试不同字体候选，再对照原图微调。';
   fontOptions(); $('alternatives').replaceChildren();
@@ -578,6 +580,7 @@ function changeField(id,key,convert=v=>v) {
       TextStyles.clearKeys(r,[key]);
     history(['text','latex','font_size','letter_spacing','stroke_width','x','y','rotation','source_rotation'].includes(key)?id:null);r[key]=value;Object.assign(r,localStylePatch);
     if(['text','latex','font_id','font_size','letter_spacing','stroke_width','x','y','rotation','source_rotation'].includes(key)){r.score=null;r.fit_status='edited';r.alternatives=[];$('alternatives').replaceChildren();$('alternativesPanel').hidden=true;}
+    if(key==='erase_mode')$('eraseColorLabel').hidden=value!=='solid';
     if(key==='enabled'){r.preserve_original=!value;if(value)r.fit_status='edited';delete r.reviewed_signature;}
     if(key==='text'){
       r.text_format='inline_math';
@@ -592,7 +595,7 @@ changeField('textField','text',TextStyles.normalizeInput);changeField('fontField
 changeField('spacingField','letter_spacing',v=>CanvasGeometry.roundStyle(Number(v)));changeField('xField','x',Number);changeField('yField','y',Number);
 changeField('rotationField','rotation',Number);changeField('sourceRotationField','source_rotation',Number);
 changeField('strokeField','stroke_width',Number);
-changeField('colorField','color');changeField('enabledField','enabled');changeField('lockedField','locked');changeField('eraseField','erase_mode');
+changeField('colorField','color');changeField('enabledField','enabled');changeField('lockedField','locked');changeField('eraseField','erase_mode');changeField('eraseColorField','erase_color');
 $('fontSearch').oninput=fontOptions;
 $('recognizeTextBtn').onclick=safeRun(async()=>{
   const r=region();
@@ -670,6 +673,11 @@ function rect(x,y,w,h,classes) {
 }
 function drawOverlay() {
   const overlay=$('overlay'),chosen=new Set(selection());overlay.replaceChildren();
+  if(formulaDraft&&page()===formulaDraft.page){
+    const cover=rect(...formulaDraft.box,'drawing');
+    cover.style.fill=$('formulaFill').value;overlay.append(cover);
+    return;
+  }
   if(!$('boxesChk').checked&&!drawingTool&&pointer?.type!=='marquee')return;
   const size=10*(page()?.width||1)/Math.max(1,$('sheet').getBoundingClientRect().width);
   const turn=r=>`rotate(${r.rotation||0} ${r.x+r.ink_width/2} ${r.y+r.ink_height/2})`;
@@ -849,7 +857,7 @@ function drawBounds(drag,p){
 }
 $('overlay').addEventListener('pointerup',evt=>{
   if(!pointer||pointer.pointerId!==evt.pointerId)return;
-  let scanBounds=null;
+  let scanBounds=null,formulaBounds=null;
   if(pointer.type==='brush'){
     history();(page().retouch_strokes??=[]).push({radius:pointer.radius,points:pointer.points});markDirty();
   }else if(pointer.type==='draw') {
@@ -857,19 +865,91 @@ $('overlay').addEventListener('pointerup',evt=>{
     const box=drawBounds(pointer,page()),[x,y,w,h]=box;
     if(w>=10&&h>=8){
       if(pointer.tool==='scan')scanBounds=box;
+      else if(pointer.tool==='formula')formulaBounds=box;
       else{
         history();const r={id:crypto.randomUUID().replaceAll('-','').slice(0,12),text:'请输入文字',original_text:'',bbox:box,x,y,font_id:fonts.find(f=>f.family==='Microsoft YaHei'&&f.style==='Regular')?.id||fonts[0].id,font_size:Math.max(4,Math.min(1000,CanvasGeometry.roundStyle(h))),letter_spacing:0,color:'#182029',enabled:true,locked:false,erase_mode:'gradient',score:null};
         page().regions.push(r);selectedId=r.id;selectedIds=[r.id];markDirty();renderRegions();renderInspector();$('textField').focus();$('textField').select();
       }
       drawingTool=null;showPanel('inspector','textEditPanel');
-    }else if(pointer.tool==='scan')toast('范围太小，请重新框选');
+    }else if(['scan','formula'].includes(pointer.tool))toast('范围太小，请重新框选');
     else drawingTool=null;
     updateCanvasTools();
   }else if(pointer.moved)markDirty(['move','group-move','text-resize','text-rotate'].includes(pointer.type));
   pointer=null;drawOverlay();try{$('overlay').releasePointerCapture(evt.pointerId);}catch{}
+  if(formulaBounds){openFormulaBox(formulaBounds);return;}
   if(scanBounds){runJob('analyze_area',{bbox:scanBounds}).catch(e=>toast(e.message,true));return;}
   if(!drawingTool&&!dirty&&page()?.regions.length)updatePreview().catch(e=>toast(e.message,true));
 });
+// The source cover is only an overlay until valid LaTeX and its layout are ready.
+function openFormulaBox(box){
+  formulaDraft={box,page:page(),mutation};
+  $('formulaSource').value='';$('formulaFill').value='#ffffff';
+  $('formulaBoxError').hidden=true;$('applyFormulaBox').disabled=false;
+  setMode('original');$('formulaBoxDialog').showModal();$('formulaSource').focus();
+}
+$('formulaFill').oninput=drawOverlay;
+$('cancelFormulaBox').onclick=()=>$('formulaBoxDialog').close();
+$('formulaBoxDialog').addEventListener('close',()=>{formulaDraft=null;drawOverlay();});
+
+function formulaFragments(box,regions){
+  const [x,y,w,h]=box;
+  return regions.filter(r=>{
+    const [rx,ry,rw,rh]=r.bbox;
+    const right=rx+rw,bottom=ry+rh;
+    const contained=rx>=x&&ry>=y&&right<=x+w&&bottom<=y+h;
+    const overlapX=Math.min(x+w,right)-Math.max(x,rx);
+    const overlapY=Math.min(y+h,bottom)-Math.max(y,ry);
+    // OCR bounds include padding; a touching edge doesn't select a neighboring line.
+    if(!contained&&(overlapX<=Math.min(3,rw/2)||overlapY<=Math.min(3,rh/2)))return false;
+    if(r.locked)throw new Error('选区包含锁定区域，请先解锁或调整范围。');
+    if(!contained)throw new Error('选区切到了已有文字框，请框住整个公式并避开相邻文字。');
+    return true;
+  });
+}
+
+async function applyFormulaBox(){
+  const draft=formulaDraft;
+  if(!draft||busy)return;
+  const error=$('formulaBoxError');
+  error.hidden=true;
+  try{
+    let latex=$('formulaSource').value.trim();
+    for(const [open,close] of [['\\[','\\]'],['\\(','\\)'],['$$','$$'],['$','$']]){
+      if(latex.startsWith(open)&&latex.endsWith(close)&&latex.length>=open.length+close.length){
+        latex=latex.slice(open.length,-close.length).trim();break;
+      }
+    }
+    if(!latex)throw new Error('请输入 LaTeX 公式。');
+    if(draft.page!==page()||draft.mutation!==mutation)throw new Error('页面已变化，请重新框选公式。');
+    const replaced=new Set(formulaFragments(draft.box,page().regions));
+    const [x,y,w,h]=draft.box;
+    const r={id:crypto.randomUUID().replaceAll('-','').slice(0,12),text:'\\['+latex+'\\]',original_text:'',
+      text_format:'inline_math',bbox:draft.box,x,y,font_id:fonts[0].id,font_size:64,letter_spacing:0,
+      color:'#182029',enabled:true,locked:false,erase_mode:'solid',erase_color:$('formulaFill').value,
+      score:null,fit_status:'edited'};
+    const candidate=page().regions.filter(item=>!replaced.has(item)).concat(r);
+    $('formulaSource').readOnly=true;$('formulaFill').disabled=true;
+    $('applyFormulaBox').disabled=true;setBusy(true);
+    try{
+      const preview=await api('/api/preview',{project_id:project.id,page_id:pageId,regions:candidate,
+        retouch_strokes:page().retouch_strokes||[]});
+      if(!$('formulaBoxDialog').open||formulaDraft!==draft||page()!==draft.page||mutation!==draft.mutation)return;
+      const ink=preview.regions.find(item=>item.id===r.id);
+      if(!ink?.ink_width||!ink.ink_height)throw new Error('无法在选区内排版该公式。');
+      const size=Math.min(1000,Math.floor(64*Math.min(w/ink.ink_width,h/ink.ink_height)));
+      if(size<4)throw new Error('选区太小，无法容纳公式，请扩大选区。');
+      r.font_size=size;
+      r.x=x+(w-ink.ink_width*size/64)/2;r.y=y+(h-ink.ink_height*size/64)/2;
+    }finally{
+      setBusy(false);$('applyFormulaBox').disabled=false;
+      $('formulaSource').readOnly=false;$('formulaFill').disabled=false;
+    }
+    history();page().regions=candidate;formulaDraft=null;$('formulaBoxDialog').close();
+    markDirty();setSelection([r.id]);drawOverlay();
+  }catch(e){if(formulaDraft===draft){error.textContent=e.message;error.hidden=false;}}
+}
+$('applyFormulaBox').onclick=safeRun(applyFormulaBox);
+
 function cancelCanvasPointer(evt){
   if(!pointer||(evt&&evt.pointerId!==pointer.pointerId))return;
   const pointerId=pointer.pointerId;
@@ -973,6 +1053,7 @@ $('cancelBtn').onclick=safeRun(async()=>{await api('/api/cancel',{});$('jobMessa
 $('brushBtn').onclick=()=>toggleDrawingTool('brush');
 $('drawBtn').onclick=()=>toggleDrawingTool('add');
 $('areaScanBtn').onclick=()=>toggleDrawingTool('scan');
+$('formulaBoxBtn').onclick=()=>toggleDrawingTool('formula');
 $('selectBtn').onclick=()=>{if(busy)return;cancelCanvasPointer();drawingTool=null;editingBox=false;showPanel('inspector','textEditPanel');updateBoxButton();drawOverlay();updateCanvasHint();};
 $('boxesChk').onchange=drawOverlay;$('zoom').onchange=resize;$('sourceImage').onload=resize;
 new ResizeObserver(resize).observe($('viewport'));

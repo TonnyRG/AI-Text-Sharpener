@@ -258,3 +258,28 @@ def test_project_api_exposes_one_editor_format(tmp_path, face):
         server.shutdown()
         server.server_close()
         thread.join()
+
+
+@pytest.mark.parametrize('fill', [None, '#ffdfad'])
+def test_solid_math_covers_only_source_rectangle_and_survives_reopen(tmp_path, face, math_renderer, fill):
+    store = StudioStore(tmp_path)
+    project = store.create('formula replacement')
+    original = Image.new('RGB', (220, 120), '#334455')
+    store.add_images(project, [('page', original)])
+    page = project['pages'][0]
+    r = dict(text_region(face, r'\[x_2\]'), bbox=[12.5, 10.5, 80, 45],
+             x=106, y=20, erase_mode='solid')
+    if fill is not None:
+        r['erase_color'] = fill
+    page['regions'] = [r]
+    store.save(project)
+    reopened = store.load(project['id'])['pages'][0]
+    _, png = render_page(store.directory(project['id']), reopened)
+    actual = Image.open(io.BytesIO(png)).convert('RGB')
+    expected = original.copy()
+    expected.paste(fill or '#ffffff', (12, 10, 93, 56))
+    assert actual.crop((0, 0, 100, 120)).tobytes() == expected.crop((0, 0, 100, 120)).tobytes()
+    assert actual.crop((106, 20, 136, 45)).tobytes() != expected.crop((106, 20, 136, 45)).tobytes()
+    reopened['regions'][0]['erase_color'] = '#not-rgb'
+    with pytest.raises(ValueError, match='底色'):
+        compose_page(store.directory(project['id']), reopened)

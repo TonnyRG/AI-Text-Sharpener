@@ -342,8 +342,11 @@ def validate_regions(regions, width, height):
         normalize_style(region)
         validate_colors(region)
         validate_styles(region)
-        if region.get("erase_mode", "gradient") not in {"gradient", "inpaint", "none"}:
+        if region.get("erase_mode", "gradient") not in {"gradient", "inpaint", "none", "solid"}:
             raise ValueError("无效背景修复方式。")
+        if region.get("erase_mode") == "solid" and not re.fullmatch(
+                r"#[0-9a-fA-F]{6}", str(region.get("erase_color", "#ffffff"))):
+            raise ValueError("覆盖底色必须是六位十六进制颜色。")
 
 
 def compose_page(directory: Path, page: dict):
@@ -369,7 +372,16 @@ def compose_page(directory: Path, page: dict):
                 continue
         layouts[region["id"]] = layout
         enabled.append(region)
-    background = retouch_background(erase_regions(source, enabled), page.get("retouch_strokes", []))
+    repairs = [r for r in enabled if r.get("erase_mode") != "solid"]
+    background = retouch_background(erase_regions(source, repairs), page.get("retouch_strokes", []))
+    # Solid covers belong to the source rectangle, even when the new ink moves.
+    for r in enabled:
+        if r.get("erase_mode") == "solid":
+            x, y, w, h = r["bbox"]
+            left, top = max(0, math.floor(x)), max(0, math.floor(y))
+            right = max(0, math.ceil(x + w))
+            bottom = max(0, math.ceil(y + h))
+            background[top:bottom, left:right] = tuple(bytes.fromhex(r.get("erase_color", "#ffffff")[1:]))
     buf = io.BytesIO()
     Image.fromarray(background).save(buf, format="PNG")
     body = [f'<image width="{page["width"]}" height="{page["height"]}" xlink:href="data:image/png;base64,{base64.b64encode(buf.getvalue()).decode()}"/>']
