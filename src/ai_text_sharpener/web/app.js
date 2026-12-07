@@ -272,12 +272,16 @@ function batchFontOptions(){
   for(const f of fonts)if((!state.mixed&&f.id===state.value)||f.label.toLowerCase().includes(filter))field.add(new Option(f.label,f.id));
   field.value=state.mixed?'':state.value||'';
 }
+function referenceStyleFields(){
+  return [...$('referenceStyleOptions').querySelectorAll('input:checked')].map(input=>input.value);
+}
 function updateBatchAvailability(){
   const regions=selectedRegions();
   $('selectSimilarStyleBtn').disabled=busy||!BatchStyle.referenceable(region());
   const reference=regions.find(r=>r.id===styleReferenceId);
   $('styleReferenceField').disabled=busy||!regions.some(BatchStyle.referenceable);
-  $('unifyStyleBtn').disabled=busy||!BatchStyle.referenceable(reference)||!regions.some(r=>r.id!==reference.id&&!r.locked&&BatchStyle.referenceable(r));
+  for(const input of $('referenceStyleOptions').querySelectorAll('input'))input.disabled=busy;
+  $('unifyStyleBtn').disabled=busy||!referenceStyleFields().length||!BatchStyle.referenceable(reference)||!regions.some(r=>r.id!==reference.id&&!r.locked&&BatchStyle.referenceable(r));
   const count=RegionReview.preservable(page(),regions).length;
   $('preserveSelectedBtn').disabled=busy||!count;
   $('preserveSelectedBtn').textContent=count?`保留选中原图 · ${count}`:'保留选中原图';
@@ -339,12 +343,15 @@ $('selectSimilarStyleBtn').onclick=()=>{
   setSelection(ids);
 };
 $('styleReferenceField').onchange=()=>{styleReferenceId=$('styleReferenceField').value;updateBatchAvailability();};
+$('referenceStyleOptions').onchange=updateBatchAvailability;
 $('unifyStyleBtn').onclick=safeRun(async()=>{
   if(busy)return;
   const originalProject=project,originalPage=page(),originalMutation=mutation;
   const reference=selectedRegions().find(r=>r.id===styleReferenceId);
-  const result=BatchStyle.fromReference(selectedRegions(),reference,fonts.find(f=>f.id===reference?.font_id));
-  if(!result.changes.length){toast('所选文字的字体与字号已一致');return;}
+  const fields=referenceStyleFields();
+  if(!fields.length)return;
+  const result=BatchStyle.fromReference(selectedRegions(),reference,fonts.find(f=>f.id===reference?.font_id),fields);
+  if(!result.changes.length){toast('所选属性已一致');return;}
   const candidate=clone(originalPage.regions);
   for(const {id,patch} of result.changes)Object.assign(candidate.find(r=>r.id===id),patch);
   setBusy(true);

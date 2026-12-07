@@ -57,12 +57,15 @@
       return true;
     }).map(r=>r.id)];
   }
-  function fromReference(regions,reference,font){
+  const referenceKeys=['font_id','font_size','letter_spacing','stroke_width'];
+  function fromReference(regions,reference,font,fields=referenceKeys){
+    if(!Array.isArray(fields)||fields.some(key=>!referenceKeys.includes(key)))throw new Error('无效的统一样式属性。');
     if(!referenceable(reference))throw new Error('请选择一处已启用的普通文字作为参考。');
     // Plan against copies so clearing several local overrides accumulates,
     // while the real regions remain untouched until preview succeeds.
     const items=regions.filter(r=>r.id!==reference.id&&referenceable(r)).map(r=>({...r})),changes=new Map();
     for(const [key,value] of [['font_id',reference.font_id],['font_size',reference.font_size],['letter_spacing',reference.letter_spacing??0],['stroke_width',reference.stroke_width||0]]){
+      if(!fields.includes(key))continue;
       for(const change of plan(items,key,value,font).changes){
         Object.assign(items.find(r=>r.id===change.id),change.patch);
         if(!changes.has(change.id))changes.set(change.id,{id:change.id,patch:{}});
@@ -71,5 +74,5 @@
     }
     return {changes:[...changes.values()]};
   }
-  const api={targets,common,plan,referenceable,similar,fromReference};if(typeof module==='object'&&module.exports)module.exports=api;else root.BatchStyle=api;
+  const api={targets,common,plan,referenceable,similar,fromReference,referenceKeys};if(typeof module==='object'&&module.exports)module.exports=api;else root.BatchStyle=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

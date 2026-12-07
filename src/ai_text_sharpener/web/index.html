@@ -73,7 +73,13 @@
         <div class="section-body">
           <label class="field" for="styleReferenceField">参考文字</label>
           <select id="styleReferenceField" aria-label="统一样式的参考文字"></select>
-          <button id="unifyStyleBtn" class="full-width" title="套用参考文字的字体、字重、字号、字距与笔画加粗；保留颜色和位置">统一字体、字号与字距</button>
+          <fieldset id="referenceStyleOptions" class="reference-style-options"><legend>统一属性</legend>
+            <label><input type="checkbox" value="font_id" checked>字体 / 字重</label>
+            <label><input type="checkbox" value="font_size" checked>字号</label>
+            <label><input type="checkbox" value="letter_spacing" checked>字距</label>
+            <label><input type="checkbox" value="stroke_width" checked>笔画加粗</label>
+          </fieldset>
+          <button id="unifyStyleBtn" class="full-width" title="仅套用参考文字中勾选的属性">统一所选属性</button>
           <label class="field" for="batchFontField">字体 / 字重</label>
           <input id="batchFontSearch" type="search" placeholder="搜索本机字体…" aria-label="批量搜索字体">
           <select id="batchFontField" aria-label="批量字体及字重"></select>

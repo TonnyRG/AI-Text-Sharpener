@@ -61,3 +61,20 @@ test('reference unification clears all copied local overrides together and prese
   assert.deepEqual(next.color_runs,before.color_runs);assert.equal(next.letter_spacing,base.letter_spacing);
   assert.deepEqual(target,before);
 });
+
+test('selected reference properties preserve unselected base and local styles',()=>{
+  const target=make('target',{font_id:'other',font_label:'Other',font_size:25,letter_spacing:6,stroke_width:.8,
+    style_text:base.text,style_runs:[{start:0,end:3,font_id:'italic',font_size:50,letter_spacing:5,stroke_width:1}]});
+  const before=structuredClone(target);
+  const result=B.fromReference([base,target],base,undefined,['font_size','letter_spacing']);
+  const next={...target,...result.changes[0].patch};
+  assert.equal(next.font_size,base.font_size);assert.equal(next.letter_spacing,base.letter_spacing);
+  assert.equal(next.font_id,'other');assert.equal(next.font_label,'Other');assert.equal(next.stroke_width,.8);
+  assert.deepEqual(next.style_runs,[{start:0,end:3,font_id:'italic',stroke_width:1}]);
+  assert.deepEqual(target,before);
+});
+test('empty selection is a no-op and invalid property is rejected',()=>{
+  const target=make('target',{font_size:25});
+  assert.deepEqual(B.fromReference([target],base,undefined,[]).changes,[]);
+  assert.throws(()=>B.fromReference([target],base,font,['x']));
+});

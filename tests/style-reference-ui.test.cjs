@@ -13,7 +13,7 @@ const end=source.indexOf('\n});',start);
 assert.ok(start>=0&&end>start,'The unify-style handler must be present');
 const handler=source.slice(start,end+4);
 
-function harness(){
+function harness(fields=BatchStyle.referenceKeys){
   const region=(id,extra={})=>({id,text:id,kind:'text',enabled:true,locked:false,
     font_id:'regular',font_size:40,letter_spacing:2,stroke_width:.15,x:20,y:30,...extra});
   const original={id:'page-a',regions:[region('reference'),region('target',{font_id:'other',font_size:39,letter_spacing:5,stroke_width:0})]};
@@ -23,7 +23,7 @@ function harness(){
   const pending=new Promise((yes,no)=>{resolve=yes;reject=no;});
   const context={
     busy:false,mutation:0,project:{id:'project-a',pages:[original,next]},pageId:original.id,
-    styleReferenceId:'reference',fonts:[{id:'regular',label:'Regular'}],BatchStyle,
+    referenceStyleFields:()=>fields,styleReferenceId:'reference',fonts:[{id:'regular',label:'Regular'}],BatchStyle,
     $:()=>button,clone:value=>structuredClone(value),
     page:()=>context.project.pages.find(p=>p.id===context.pageId),
     selectedRegions:()=>context.page().regions,
@@ -81,4 +81,15 @@ for(const [name,change] of [
   assert.equal(h.calls.history.length,0,'A stale action must not add undo history to either page');
   assert.equal(h.calls.dirty,0);assert.equal(h.context.busy,false);
   assert.ok(h.calls.toasts.length,'Explain that the validation no longer matches current state');
+});
+
+test('choosing only size and spacing preserves face and stroke through preview and commit',async()=>{
+  const h=harness(['font_size','letter_spacing']),before=structuredClone(h.original.regions);
+  const {action}=await h.start();
+  const preview=h.calls.requests[0].body.regions[1];
+  assert.equal(preview.font_id,'other');assert.equal(preview.stroke_width,0);
+  assert.equal(preview.font_size,40);assert.equal(preview.letter_spacing,2);
+  h.resolve({});await action;
+  assert.equal(h.original.regions[1].font_id,'other');assert.equal(h.original.regions[1].stroke_width,0);
+  assert.deepEqual(h.calls.history[0].regions,before);
 });
