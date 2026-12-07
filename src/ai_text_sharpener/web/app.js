@@ -845,11 +845,13 @@ function undoRedo(reverse=false){
 $('undoBtn').onclick=()=>undoRedo();$('redoBtn').onclick=()=>undoRedo(true);
 function exportOptions() {
   return {scope:document.querySelector('input[name="exportScope"]:checked').value,
-          format:document.querySelector('input[name="exportFormat"]:checked').value};
+          format:document.querySelector('input[name="exportFormat"]:checked').value,
+          text_mode:document.querySelector('input[name="exportTextMode"]:checked').value};
 }
 function renderExportOptions() {
   if(!page())return;
   const {scope,format}=exportOptions(), count=scope==='all'?project.pages.length:1;
+  $('exportTextOptions').hidden=format!=='pptx';
   const packed=scope==='all'&&format!=='pptx';
   const ext=packed?'zip':format;
   if(exportNameProject!==project.id){$('exportFilename').value=Array.from(project.name.replace(/[\/\\\r\n]/g,'_')).slice(0,45).join('')+'-重绘.'+ext;exportNameProject=project.id;}

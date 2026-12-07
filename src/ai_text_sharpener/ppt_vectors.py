@@ -79,7 +79,7 @@ class _PathPen(BasePen):
         pass
 
 
-def add_vector_page(slide, svg, page, left, top, width, height):
+def add_vector_page(slide, svg, page, left, top, width, height, *, region_writer=None):
     """Append repaired background, glyphs and protected images in paint order.
 
     Coordinates are baked into native curves, including nested font transforms
@@ -92,6 +92,9 @@ def add_vector_page(slide, svg, page, left, top, width, height):
 
     def walk(node, matrix, paint):
         nonlocal next_id
+        if region_writer and node.get('data-region-id') and region_writer(node):
+            next_id = slide.shapes._next_shape_id
+            return
         matrix = matrix.transform(_transform(node.get('transform')))
         paint = dict(paint)
         for key in ('fill', 'stroke', 'stroke-width', 'color'):

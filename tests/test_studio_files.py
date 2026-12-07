@@ -140,3 +140,32 @@ def test_permission_failure_reports_error_without_changing_project(server,tmp_pa
     assert server.app.job['status']=='error' and '权限' in server.app.job['message']
     assert server.app.store.load(p['id'])==p
     assert not (tmp_path/'output.pptx').exists()
+
+
+@pytest.mark.parametrize('scope', ['current', 'all'])
+def test_editable_text_export_api_keeps_selected_scope_and_destination(server,tmp_path,scope):
+    from pptx import Presentation
+    from ai_text_sharpener.typography import candidate_fonts
+    p=make_project(server)
+    for i,page in enumerate(p['pages']):
+        page['regions']=[dict(id='caption',kind='text',text=f'Page {i+1}',original_text='',
+            bbox=[3,3,50,20],x=3,y=3,font_id=candidate_fonts('Page',1)[0],font_size=10,
+            letter_spacing=0,stroke_width=0,color='#ffffff',enabled=True,erase_mode='none',fit_status='edited')]
+    server.app.store.save(p)
+    output=tmp_path/'editable';output.mkdir()
+    post(server,'/api/job',dict(kind='export',project_id=p['id'],revision=p['revision'],
+        page_id=p['pages'][1]['id'],scope=scope,format='pptx',text_mode='editable',
+        destination={'directory':str(output),'filename':'editable.pptx'}))
+    server.app.executor.submit(lambda:None).result(timeout=20)
+    assert server.app.job['status']=='done',server.app.job
+    deck=Presentation(server.app.job['saved_path'])
+    texts=[''.join(s.text for s in slide.shapes if s.element.xpath('./p:txBody')) for slide in deck.slides]
+    assert texts==(['Page 2'] if scope=='current' else ['Page 1','Page 2'])
+
+
+def test_invalid_text_export_mode_is_rejected_before_starting(server):
+    p=make_project(server)
+    with pytest.raises(urllib.error.HTTPError) as error:
+        post(server,'/api/job',dict(kind='export',project_id=p['id'],revision=p['revision'],text_mode='unknown'))
+    assert error.value.code==400
+    assert not server.app.job['active']

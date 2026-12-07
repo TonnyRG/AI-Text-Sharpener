@@ -21,7 +21,8 @@ def test_brush_cleans_only_painted_background():
     with pytest.raises(ValueError):validate_strokes([{'radius':float('nan'),'points':[[4,4]]}],180,120)
 
 
-def test_original_notes_xml_and_links_survive_and_empty_stays_empty(tmp_path):
+@pytest.mark.parametrize('text_mode', ['outlines', 'editable'])
+def test_original_notes_xml_and_links_survive_and_empty_stays_empty(tmp_path, text_mode):
     source=Presentation()
     image=io.BytesIO();Image.new('RGB',(800,600),'white').save(image,format='PNG')
     for i in range(2):
@@ -36,14 +37,14 @@ def test_original_notes_xml_and_links_survive_and_empty_stays_empty(tmp_path):
     store=StudioStore(tmp_path);project=store.create('test')
     store.add_images(project,image_inputs(stream.getvalue(),'source.pptx'))
     project=store.load(project['id'])
-    out=export_vector_pptx(store.directory(project['id']),project)
+    out=export_vector_pptx(store.directory(project['id']),project,text_mode=text_mode)
     with zipfile.ZipFile(out) as z,zipfile.ZipFile(stream) as original:
         assert z.read('ppt/preserved_notes/0/ppt/notesSlides/notesSlide1.xml')==original.read('ppt/notesSlides/notesSlide1.xml')
     result=Presentation(out)
     assert result.slides[0].notes_slide.notes_text_frame.paragraphs[0].runs[-1].hyperlink.address=='https://example.com/'
     assert not result.slides[1].has_notes_slide
     project['pages']=project['pages'][1:]
-    result=Presentation(export_vector_pptx(store.directory(project['id']),project))
+    result=Presentation(export_vector_pptx(store.directory(project['id']),project,text_mode=text_mode))
     assert not result.slides[0].has_notes_slide
 
 

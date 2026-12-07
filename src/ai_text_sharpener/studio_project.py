@@ -353,10 +353,12 @@ def render_page(directory: Path, page: dict, *, output_directory: Path | None = 
     return svg, png
 
 
-def export_pages(directory: Path, project: dict, *, scope="all", format="pptx", page_id=None, progress=None) -> Path:
+def export_pages(directory: Path, project: dict, *, scope="all", format="pptx", page_id=None, progress=None, text_mode="outlines") -> Path:
     """Export the requested pages using the same renderer as the live preview."""
     if scope not in {"all", "current"} or format not in {"pptx", "svg", "png", "json"}:
         raise ValueError("无效的导出范围或格式。")
+    if text_mode not in {'outlines', 'editable'}:
+        raise ValueError('无效的 PPT 文字方式。')
     pages = project["pages"] if scope == "all" else [p for p in project["pages"] if p["id"] == page_id]
     if not pages:
         raise ValueError("没有可导出的页面。")
@@ -366,7 +368,7 @@ def export_pages(directory: Path, project: dict, *, scope="all", format="pptx", 
         return directory / "project.json"
     if format == "pptx":
         return export_vector_pptx(directory, dict(project, pages=pages), progress,
-                                  filename="export.pptx" if scope == "all" else "export-page.pptx")
+                                  filename="export.pptx" if scope == "all" else "export-page.pptx", text_mode=text_mode)
     if scope == "current":
         if progress:
             progress("正在导出当前页…", 10)
@@ -389,14 +391,19 @@ def export_pages(directory: Path, project: dict, *, scope="all", format="pptx", 
     return target
 
 
-def export_vector_pptx(directory: Path, project: dict, progress=None, *, filename="export.pptx") -> Path:
-    """Native DrawingML text outlines over the repaired bitmap background.
+def export_vector_pptx(directory: Path, project: dict, progress=None, *, filename="export.pptx", text_mode="outlines") -> Path:
+    """Native DrawingML text or outlines over the repaired bitmap background.
 
-    Text is outlined, not editable PowerPoint text. Letterboxing preserves
+    The default retains exact outlines; editable mode uses real text boxes.
+    Letterboxing preserves
     aspect ratio for mixed-size pages. All outputs are re-rendered first.
     """
     from pptx import Presentation
     from pptx.util import Inches
+    from .ppt_text import add_editable_page
+    if text_mode not in {'outlines', 'editable'}:
+        raise ValueError('无效的 PPT 文字方式。')
+    add_page = add_editable_page if text_mode == 'editable' else add_vector_page
     if not project["pages"]:
         raise ValueError("项目没有页面。")
     presentation = Presentation()
@@ -415,7 +422,7 @@ def export_vector_pptx(directory: Path, project: dict, progress=None, *, filenam
             if not re.fullmatch(r"source-[0-9a-f]{64}\.pptx", source_name):
                 raise ValueError("原始 PPT 文件记录无效。")
             copy_notes((directory / source_name).read_bytes(), page["source_slide"], slide, str(index))
-        add_vector_page(slide, svg, page, (presentation.slide_width - w) // 2,
+        add_page(slide, svg, page, (presentation.slide_width - w) // 2,
                         (presentation.slide_height - h) // 2, w, h)
     if progress:
         progress("正在打包 PPTX…", 98)

@@ -79,6 +79,7 @@ def mixed_layout(spans, colors, size, spacing, stroke, text_layout):
     clusters = 0
     pieces = []
     glyphs = []
+    segments = []
     for index, span in enumerate(spans):
         if index:
             cursor += spacing
@@ -96,6 +97,7 @@ def mixed_layout(spans, colors, size, spacing, stroke, text_layout):
             clusters += part['cluster_count']
         x = cursor + part['left']
         y = -part['baseline']
+        segments.append(dict(start=span.start, end=span.end, kind=span.kind, x=x, y=y, layout=part))
         if part['body']:
             pieces.append((x, y, part['width'], part['height'],
                            f'<g transform="translate({x:.5f} {y:.5f})"{paint}>{part["body"]}</g>'))
@@ -110,7 +112,10 @@ def mixed_layout(spans, colors, size, spacing, stroke, text_layout):
     for glyph in glyphs:
         glyph['box'][0] -= left
         glyph['box'][1] -= top
+    for segment in segments:
+        segment['x'] -= left
+        segment['y'] -= top
     body = ''.join(piece[4] for piece in pieces)
     return {'width': right - left, 'height': bottom - top, 'baseline': -top, 'left': left,
-            'advance': cursor, 'spacing_slots': max(0, clusters - 1), 'glyphs': glyphs,
+            'advance': cursor, 'spacing_slots': max(0, clusters - 1), 'glyphs': glyphs, 'segments': segments,
             'body': f'<g transform="translate({-left:.5f} {-top:.5f})">{body}</g>'}

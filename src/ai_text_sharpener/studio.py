@@ -244,6 +244,8 @@ class Studio:
                 if payload.get("region_id") and not any(r["id"] == payload["region_id"] for r in page["regions"]):
                     raise ValueError("文字区域不存在。")
             if kind == "export":
+                if payload.get('text_mode', 'outlines') not in {'outlines', 'editable'}:
+                    raise ValueError('无效的 PPT 文字方式。')
                 if (payload.get("scope", "all") not in {"all", "current"}
                         or payload.get("format", "pptx") not in {"pptx", "svg", "png", "json"}):
                     raise ValueError("无效的导出范围或格式。")
@@ -379,7 +381,8 @@ class Studio:
             if kind == "export":
                 scope, format = payload.get("scope", "all"), payload.get("format", "pptx")
                 target = export_pages(directory, project, scope=scope, format=format,
-                                      page_id=payload.get("page_id"), progress=progress)
+                                      page_id=payload.get("page_id"), progress=progress,
+                                      text_mode=payload.get('text_mode', 'outlines'))
                 exported = project["pages"] if scope == "all" else [page]
                 for item in exported if format != "json" else []:
                     item["render_revision"] = project["revision"] + 1

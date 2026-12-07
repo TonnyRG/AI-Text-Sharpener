@@ -63,7 +63,7 @@ def styled_layout(region, colors):
             color = next((c for c in colors[span.start:span.end] if c), None)
             if color:
                 part['body'] = f'<g fill="{color}" color="{color}">{part["body"]}</g>'
-            pieces.append((span.start, part, style['letter_spacing']))
+            pieces.append((span.start, span.end, 'math', part, style['letter_spacing']))
             continue
         start = span.start
         while start < span.end:
@@ -76,14 +76,15 @@ def styled_layout(region, colors):
             if not supports(style['font_id'], value):
                 raise ValueError('所选局部字体缺少部分字符，请选择支持这些字符的字体。')
             part = outline_layout(*args) if value.strip() else _text_layout(*args)
-            pieces.append((start, part, style['letter_spacing']))
+            pieces.append((start, end, 'text', part, style['letter_spacing']))
             start = end
     cursor, previous_spacing, clusters = 0., 0., 0
-    painted, glyphs = [], []
-    for index, (start, part, spacing) in enumerate(pieces):
+    painted, glyphs, segments = [], [], []
+    for index, (start, end, kind, part, spacing) in enumerate(pieces):
         if index:
             cursor += previous_spacing
         x, y = cursor + part['left'], -part['baseline']
+        segments.append(dict(start=start, end=end, kind=kind, x=x, y=y, layout=part))
         if part['body']:
             painted.append((x, y, part['width'], part['height'],
                             f'<g transform="translate({x:.5f} {y:.5f})">{part["body"]}</g>'))
@@ -100,7 +101,10 @@ def styled_layout(region, colors):
     for glyph in glyphs:
         glyph['box'][0] -= left
         glyph['box'][1] -= top
+    for segment in segments:
+        segment['x'] -= left
+        segment['y'] -= top
     body = ''.join(p[4] for p in painted)
     return dict(width=right-left, height=bottom-top, baseline=-top, left=left, advance=cursor,
-                spacing_slots=max(0, clusters-1), cluster_count=clusters, glyphs=glyphs,
+                spacing_slots=max(0, clusters-1), cluster_count=clusters, glyphs=glyphs, segments=segments,
                 body=f'<g transform="translate({-left:.5f} {-top:.5f})">{body}</g>')
