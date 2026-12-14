@@ -86,8 +86,11 @@ def test_half_up_style_rounding():
     assert [round_style(v) for v in [12.49,12.5,-1.5,-1.49,0]]==[12,13,-2,-1,0]
 
 
-@pytest.mark.parametrize('angle,vertical,flip',[(27,False,False),(90,True,False),(-90,True,True),(180,False,True)])
-def test_detection_keeps_line_direction_and_enables_rotated_text(monkeypatch,tmp_path,angle,vertical,flip):
+@pytest.mark.parametrize('angle,vertical,flip,expected',[
+    (-3.01,False,False,-3.01),(-3,False,False,0),(-1.2,False,False,0),
+    (2.5,False,False,0),(3,False,False,0),(3.01,False,False,3.01),
+    (27,False,False,27),(90,True,False,90),(-90,True,True,-90),(180,False,True,-180)])
+def test_detection_snaps_only_near_horizontal_lines(monkeypatch,tmp_path,angle,vertical,flip,expected):
     from ai_text_sharpener import studio
     image,r,_=rotated_sample(angle)
     points=np.array(r['source_quad'])
@@ -102,5 +105,23 @@ def test_detection_keeps_line_direction_and_enables_rotated_text(monkeypatch,tmp
     result=studio.detect_regions(path)[0]
     assert result['kind']=='text'
     assert result['enabled']
-    assert abs((result['source_rotation']-angle+180)%360-180)<.1
-    assert result['rotation']==result['source_rotation']
+    assert abs((result['ocr_rotation']-angle+180)%360-180)<.01
+    assert result['rotation']==result['source_rotation']==expected
+    if angle == 2.5:
+        fitted=fit_region(image,result,[r['font_id']])
+        assert fitted['rotation']==0
+        assert all(c['rotation']==0 for c in fitted['alternatives'])
+
+
+def test_manual_small_rotation_survives_editing_and_reopening(tmp_path):
+    image,r,_=rotated_sample(0)
+    r.update(rotation=-1.5, source_rotation=2, ocr_rotation=1.2)
+    store=StudioStore(tmp_path)
+    project=store.create('manual rotation')
+    store.add_images(project,[('one',Image.fromarray(image))])
+    page=project['pages'][0]
+    page['regions']=[r]
+    assert 'rotate(-1.5 ' in compose_page(store.directory(project['id']),page)
+    store.save(project)
+    saved=store.load(project['id'],editable=True)['pages'][0]['regions'][0]
+    assert (saved['rotation'],saved['source_rotation'])==(-1.5,2)

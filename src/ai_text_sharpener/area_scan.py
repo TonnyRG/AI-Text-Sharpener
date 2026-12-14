@@ -4,7 +4,7 @@ import math
 import cv2
 import numpy as np
 
-from .geometry import source_frame
+from .geometry import set_ocr_rotation, source_frame
 
 
 def _bounds(box):
@@ -122,8 +122,9 @@ def _page_regions(detect, image, box, target, progress):
             region['source_quad'] = quad.tolist()
         region['x'], region['y'] = map_points([region['x'], region['y']]).tolist()
         if transform is not None:
-            angle = round((region['source_rotation'] + transform[2] + 180) % 360 - 180, 2)
-            region.update(source_rotation=angle, rotation=angle)
+            # Snap in page coordinates, not relative to the deskewed crop.
+            local_angle = region.get('ocr_rotation', region['source_rotation'])
+            set_ocr_rotation(region, local_angle + transform[2])
         result.append(region)
     return result
 

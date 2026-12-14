@@ -138,6 +138,23 @@ def test_partially_scanned_page_can_resume_full_ocr_and_keep_user_edit(scene):
     assert fit_calls == ['first row', 'second row']
 
 
+@pytest.mark.parametrize('original_angle,local_angle,expected',[(2,0,0),(4,-2,0),(2,2,4)])
+def test_rescan_snaps_after_mapping_back_to_page(original_angle,local_angle,expected):
+    from ai_text_sharpener.geometry import set_ocr_rotation
+    from ai_text_sharpener.area_scan import rescan_area
+
+    def detect(image, progress):
+        line = dict(id='new', bbox=[40,30,60,20], x=40, y=30)
+        set_ocr_rotation(line, local_angle)
+        return [line]
+
+    page = dict(width=240, height=120, regions=[
+        dict(id='old', bbox=[20,20,150,60], source_rotation=original_angle)])
+    _, [line] = rescan_area(detect, np.zeros((120,240,3), dtype=np.uint8), page, {'region_id':'old'}, None)
+    assert line['ocr_rotation'] == original_angle + local_angle
+    assert line['source_rotation'] == line['rotation'] == expected
+
+
 def test_rescan_rotated_source_maps_the_local_line_back_to_the_page(scene):
     app, make, _, _ = scene
     quad = [[106, 40], [106, 100], [90, 100], [90, 40]]

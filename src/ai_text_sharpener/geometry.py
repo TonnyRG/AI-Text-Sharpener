@@ -5,6 +5,13 @@ import cv2
 import numpy as np
 
 
+def set_ocr_rotation(region, degrees):
+    """Snap only new OCR readings, using the canvas's 3° horizontal tolerance."""
+    measured = round((degrees + 180) % 360 - 180, 2)
+    angle = 0 if abs(measured) <= 3 else measured
+    region.update(ocr_rotation=measured, source_rotation=angle, rotation=angle)
+
+
 def round_style(value):
     return math.copysign(math.floor(abs(value) + .5), value)
 

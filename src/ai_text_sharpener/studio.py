@@ -32,7 +32,7 @@ from .retouch import validate_strokes
 from .colors import recover_colors
 from .alignment import align_page
 from .style_consistency import normalize_page
-from .geometry import source_frame
+from .geometry import set_ocr_rotation, source_frame
 from .fidelity import crop_evidence, fit_region
 from .rich_text import has_styles
 from .formula import fit_formula, recognize_formula
@@ -85,22 +85,20 @@ def detect_regions(image_path: Path | np.ndarray, progress=None):
         if directions and '180' in directions[index][0] and directions[index][1] > engine.text_cls.cls_thresh:
             points = points[[2,3,0,1]]
         angle = math.degrees(math.atan2(points[1, 1] - points[0, 1], points[1, 0] - points[0, 0]))
-        angle = round((angle+180)%360-180,2)
-        if abs(angle)<.5:
-            angle=0
         ids = candidate_fonts(text, limit=1)
         enabled = bool(ids) and float(score) >= .80
         region = {"id": uuid.uuid4().hex[:12], "kind": "text", "text": text, "original_text": text,
                   "bbox": [max(0, float(x0)-3), max(0, float(y0)-3), float(x1-x0)+6, float(y1-y0)+6],
                   "x": float(x0), "y": float(y0), "font_id": ids[0] if ids else "",
                   "font_size": max(4, min(1000, round(float(np.linalg.norm(points[3]-points[0]))))), "letter_spacing": 0,
-                  "rotation": angle, "source_rotation": angle, "source_quad": points.tolist(),
+                  "source_quad": points.tolist(),
                   "color": "#182029", "enabled": enabled, "locked": False,
                   "confidence": round(float(score), 4), "score": None,
                   "erase_mode": "gradient", "fit_status": "new" if enabled else "preserved",
                   "fit_note": "" if enabled else "识别置信度较低或字体缺失，暂保留原图。"}
+        set_ocr_rotation(region, angle)
         words = word_results[index] if index < len(word_results) else None
-        if enabled and words and not angle:
+        if enabled and words and not region["source_rotation"]:
             refine_recognized_bounds(image, region, words)
         regions.append(region)
     if len(regions) > 500:
