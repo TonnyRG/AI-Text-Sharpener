@@ -4,6 +4,27 @@ const CanvasGeometry=require('../src/ai_text_sharpener/web/canvas-geometry.js');
 const {resizeText,snapMove}=require('../src/ai_text_sharpener/web/canvas-geometry.js');
 const start={x:80,y:50,ink_width:200,ink_height:40,font_size:40,letter_spacing:2,stroke_width:1};
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} != ${b}`);
+test('justify uses visual line order, keeps the final line natural, and skips ineligible regions',()=>{
+  const row={...start,text:'a line',enabled:true};
+  const lines=[{...row,id:'last',y:150,x:90,justify_width:210},{...row,id:'first',x:70},
+    {...row,id:'second',y:100,x:75,ink_width:245}];
+  const before=structuredClone(lines);
+  const changes=CanvasGeometry.alignSelection([...lines,...[{locked:true},{enabled:false},{rotation:15},{kind:'formula'}]
+    .map((flags,i)=>({...row,id:String(i),x:0,...flags}))],'justify');
+  assert.deepEqual(lines,before);
+  assert.deepEqual(changes,[{id:'first',x:70,justify_width:250},{id:'second',x:70,justify_width:250},
+    {id:'last',x:70,justify_width:null}]);
+  changes.forEach(p=>Object.assign(lines.find(l=>l.id===p.id),p));
+  assert.deepEqual(CanvasGeometry.alignSelection(lines,'justify'),[]);
+  assert.deepEqual(CanvasGeometry.alignSelection(lines,'left').map(p=>p.justify_width),[null,null]);
+  close(resizeText({...lines[1],ink_width:250},'se',125,20).justify_width,375);
+});
+test('justify never stacks columns or multiple regions of the same line',()=>{
+  const row={...start,id:'one',text:'first',enabled:true};
+  assert.deepEqual(CanvasGeometry.alignSelection([row],'justify'),[]);
+  for(const pos of [{x:95},{x:320,y:150}])
+    assert.throws(()=>CanvasGeometry.alignSelection([row,{...row,id:'two',...pos}],'justify'),/同一段落/);
+});
 const alignItems=()=>[
   {id:'a',enabled:true,text:'a',x:30,y:20,ink_width:60,ink_height:20},
   {id:'b',enabled:true,text:'b',x:170,y:90,ink_width:40,ink_height:30},

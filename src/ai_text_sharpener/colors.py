@@ -10,7 +10,7 @@ from .fidelity import crop_evidence
 from .geometry import source_frame
 from .inline_math import region_has_inline_math
 from .typography import outline_layout
-from .rich_text import has_styles, styled_layout
+from .rich_text import has_styles, justify_line, styled_layout
 
 
 def validate_colors(region):
@@ -39,10 +39,12 @@ def region_layout(region):
         for run in region.get("color_runs", []):
             colors[run["start"]:run["end"]] = [run["color"]] * (run["end"] - run["start"])
     if has_styles(region):
-        return styled_layout(region, colors)
-    return outline_layout(region["font_id"], region["text"], region["font_size"],
-                          region.get("letter_spacing", 0), region.get("stroke_width", 0), tuple(colors),
-                          inline_math=region_has_inline_math(region))
+        layout = styled_layout(region, colors)
+    else:
+        layout = outline_layout(region["font_id"], region["text"], region["font_size"],
+                                region.get("letter_spacing", 0), region.get("stroke_width", 0), tuple(colors),
+                                inline_math=region_has_inline_math(region))
+    return justify_line(region, colors, layout)
 
 
 def recover_colors(image, region):

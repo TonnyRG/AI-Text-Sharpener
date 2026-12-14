@@ -11,6 +11,7 @@ from PIL import Image
 from pptx import Presentation
 
 from ai_text_sharpener import formula
+from ai_text_sharpener.colors import region_layout
 from ai_text_sharpener.ppt_text import font_info
 from ai_text_sharpener.studio_project import StudioStore, export_pages
 from ai_text_sharpener.typography import candidate_fonts, outline_layout
@@ -39,6 +40,38 @@ def project_at(root, regions):
 
 def textboxes(slide):
     return [s for s in slide.shapes if s.element.xpath('./p:txBody')]
+
+
+@pytest.mark.parametrize('text, slots', [('One two three', [4, 8]), ('中文排版', [1, 2, 3]), ('中文，排版', [1, 3, 4])])
+def test_justified_gaps_survive_save_and_editable_export(tmp_path, text, slots):
+    r = region(text, letter_spacing=1, style_text=text, style_runs=[dict(start=0, end=1, font_size=40)],
+               color_mode='multi', color_text=text, color_runs=[dict(start=0, end=1, color='#ff0000')])
+    plain = region_layout(r)
+    r['justify_width'] = plain['width'] + 12.5 * len(slots)
+    store, project = project_at(tmp_path, [r])
+    reopened = store.load(project['id'], editable=True)
+    saved = reopened['pages'][0]['regions'][0]
+    layout = region_layout(saved)
+    assert layout['width'] == pytest.approx(r['justify_width'])
+    assert layout['height'] == plain['height']
+    assert list(layout['justify_gaps']) == slots
+    assert saved == r
+    for new, old in zip(layout['glyphs'], plain['glyphs']):
+        assert new['box'][1:] == pytest.approx(old['box'][1:])
+        assert new['box'][0] - old['box'][0] == pytest.approx(12.5 * sum(i <= new['start'] for i in slots))
+    deck = Presentation(export_pages(store.directory(project['id']), reopened, text_mode='editable'))
+    box, = textboxes(deck.slides[0])
+    assert box.text == text
+    runs = box.text_frame.paragraphs[0].runs
+    spacing = [int(run._r.xpath('./a:rPr/@spc')[0]) for run in runs for char in run.text]
+    assert spacing == [round((13.5 if i+1 in slots else 1) * deck.slide_width / 800 / 127) for i in range(len(text))]
+    assert str(runs[0].font.color.rgb) == 'FF0000'
+
+
+@pytest.mark.parametrize('text', ['single', '字', '100%', 'EC50'])
+def test_justify_does_not_stretch_a_single_word(text):
+    r = region(text)
+    assert region_layout(dict(r, justify_width=500)) == region_layout(r)
 
 
 def test_plain_text_is_one_editable_box_with_rich_runs_and_no_duplicate_outlines(tmp_path):
@@ -264,6 +297,22 @@ def inline_script_layout(monkeypatch):
     outline_layout.cache_clear()
     yield
     outline_layout.cache_clear()
+
+
+def test_justified_inline_formula_keeps_its_shape_and_subscript(tmp_path, inline_script_layout):
+    r = region(r'样品\[\mathrm{EC}_{50}\]浓度', text_format='inline_math')
+    original = region_layout(r)
+    r['justify_width'] = original['width'] + 40
+    layout = region_layout(r)
+    assert layout['width'] == pytest.approx(r['justify_width'])
+    assert layout['segments'][1]['layout']['width'] == original['segments'][1]['layout']['width']
+    assert len(layout['justify_gaps']) == 4
+    store, project = project_at(tmp_path, [r])
+    deck = Presentation(export_pages(store.directory(project['id']), project, text_mode='editable'))
+    box, = textboxes(deck.slides[0])
+    assert box.text == '样品EC50浓度'
+    assert ''.join(run.text for run in box.text_frame.paragraphs[0].runs
+                   if run._r.xpath('./a:rPr/@baseline') == ['-25000']) == '50'
 
 
 @pytest.mark.skipif(not all(shutil.which(x) for x in ['libreoffice','pdftotext']), reason='Office renderer required')

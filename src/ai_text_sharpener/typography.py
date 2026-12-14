@@ -155,7 +155,7 @@ def outline_layout(font_id: str, text: str, size: float, spacing: float = 0, str
     return layout
 
 
-def _text_layout(font_id, text, size, spacing, stroke_width, colors):
+def _text_layout(font_id, text, size, spacing, stroke_width, colors, *, gaps=None, offset=0):
     font = _hb(font_id)
     scale = size / font.face.upem
     buffer = hb.Buffer()
@@ -183,6 +183,8 @@ def _text_layout(font_id, text, size, spacing, stroke_width, colors):
         cursor_y -= pos.y_advance * scale
         if idx + 1 < len(infos) and infos[idx + 1].cluster != info.cluster:
             cursor_x += spacing
+            if gaps:
+                cursor_x += gaps.get(offset + infos[idx + 1].cluster, 0)
     cluster_count = len({info.cluster for info in infos})
     if not boxes:
         return {"body": "", "width": 0, "height": 0, "left": 0, "baseline": 0,

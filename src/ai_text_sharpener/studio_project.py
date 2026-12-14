@@ -323,6 +323,9 @@ def validate_regions(regions, width, height):
             raise ValueError("文字位置超出允许范围。")
         if not 4 <= region["font_size"] <= 1000 or abs(region.get("letter_spacing", 0)) > 300:
             raise ValueError("字号或字距超出允许范围。")
+        target = region.get('justify_width')
+        if target is not None and (type(target) not in (float, int) or not 0 < target <= 1_000_000):
+            raise ValueError("两端对齐宽度无效。")
         if not 0 <= region.get("stroke_width", 0) <= 12:
             raise ValueError("笔画加粗必须在 0–12 像素之间。")
         for key in ("rotation", "source_rotation"):

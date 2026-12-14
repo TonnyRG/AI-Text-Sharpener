@@ -466,6 +466,7 @@ class Studio:
             try:
                 region.update(fit_region(image, region, font_ids,
                     lambda msg: progress(f"{idx+1}/{len(selected)} · {msg}", percent)))
+                region.pop('justify_width', None)
                 if has_styles(region):
                     region.update(score=None, fit_status="edited")
                 if region.get("enabled") and region.get("color_source") != "manual":

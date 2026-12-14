@@ -5,7 +5,31 @@ const CanvasGeometry = {
     return regions.filter(r=>r.enabled&&!r.locked&&(r.text?.trim()||r.latex?.trim())&&
       [r.x,r.y,r.ink_width,r.ink_height].every(Number.isFinite)&&r.ink_width>0&&r.ink_height>0);
   },
+  paragraphLines(regions){
+    return CanvasGeometry.alignmentTargets(regions)
+      .filter(r=>!r.rotation&&r.kind!=='formula'&&r.text?.trim())
+      .sort((a,b)=>a.y-b.y);
+  },
+  justifySelection(regions){
+    const lines=CanvasGeometry.paragraphLines(regions);
+    if(lines.length<2)return [];
+    // OCR gives us one region per line. Never stack separate columns on top of one another.
+    for(let i=1;i<lines.length;i++){
+      const a=lines[i-1],b=lines[i];
+      if(b.y-a.y<Math.min(a.ink_height,b.ink_height)*.5||
+         a.x>=b.x+b.ink_width||b.x>=a.x+a.ink_width)
+        throw new Error('请只选中同一段落的多行文字，每行选一个框。');
+    }
+    const x=Math.min(...lines.map(r=>r.x));
+    const width=Math.max(...lines.map(r=>r.x+Math.max(r.ink_width,r.justify_width||0)))-x;
+    return lines.flatMap((r,i)=>{
+      const justify_width=i===lines.length-1?null:width;
+      const sameWidth=justify_width===null?!r.justify_width:Math.abs(r.justify_width-justify_width)<.01;
+      return r.x===x&&sameWidth?[]:[{id:r.id,x,justify_width}];
+    });
+  },
   alignSelection(regions,mode){
+    if(mode==='justify')return CanvasGeometry.justifySelection(regions);
     const rules={left:['x',0],centerX:['x',.5],right:['x',1],top:['y',0],centerY:['y',.5],bottom:['y',1],distributeX:['x',null],distributeY:['y',null]};
     if(!rules[mode])throw new Error('不支持的对齐方式。');
     const items=CanvasGeometry.alignmentTargets(regions).map(r=>({r,b:CanvasGeometry.bounds(r)}));
@@ -23,7 +47,9 @@ const CanvasGeometry = {
     }else for(const item of items)positions.set(item.r.id,low+(high-low)*factor-item.b[length]*factor);
     return items.flatMap(({r,b})=>{
       const delta=positions.get(r.id)-b[axis];
-      return Math.abs(delta)<.001?[]:[{id:r.id,x:r.x+(axis==='x'?delta:0),y:r.y+(axis==='y'?delta:0)}];
+      const reset=mode==='left'&&r.justify_width;
+      return Math.abs(delta)<.001&&!reset?[]:[{id:r.id,x:r.x+(axis==='x'?delta:0),y:r.y+(axis==='y'?delta:0),
+        ...(reset?{justify_width:null}:{})}];
     });
   },
   marqueeIds(regions, from, to, original=false){
@@ -130,7 +156,7 @@ const CanvasGeometry = {
     const font_size=Math.max(minimum,Math.min(Math.floor(limit*start.font_size),CanvasGeometry.roundStyle(start.font_size*desired)));
     const scale=font_size/start.font_size;
     const spacing=Math.max(-300,Math.min(300,CanvasGeometry.roundStyle((start.letter_spacing||0)*scale)));
-    const width=Math.max(1,w*scale+(spacing-(start.letter_spacing||0)*scale)*Math.max(0,Array.from(start.text||'').length-1));
+    const width=start.justify_width?w*scale:Math.max(1,w*scale+(spacing-(start.letter_spacing||0)*scale)*Math.max(0,Array.from(start.text||'').length-1));
     const height=h*scale,ax=(west?1:-1)*(w-width)/2,ay=(north?1:-1)*(h-height)/2;
     const localPatch=locals.length?{style_runs:locals.map(run=>{
       const copy={...run};
@@ -141,6 +167,7 @@ const CanvasGeometry = {
     })}:{};
     return {...localPatch,x:start.x+(w-width)/2+c*ax-s*ay,y:start.y+(h-height)/2+s*ax+c*ay,
       ink_width:width, ink_height:height, font_size,
+      ...(start.justify_width?{justify_width:start.justify_width*scale}:{}),
       letter_spacing:spacing,
       stroke_width:Math.min(12,(start.stroke_width||0)*scale)};
   }

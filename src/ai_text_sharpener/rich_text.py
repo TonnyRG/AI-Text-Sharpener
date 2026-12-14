@@ -1,5 +1,6 @@
 """Explicit character-range typography, kept separate from OCR/fitting defaults."""
 import math
+import unicodedata
 
 from .geometry import round_style
 from .inline_math import InlineSpan, region_has_inline_math, split_inline_math
@@ -36,7 +37,34 @@ def has_styles(region):
     return bool(region.get('style_runs')) and region.get('style_text') == region.get('text')
 
 
-def styled_layout(region, colors):
+def justify_line(region, colors, layout):
+    """Expand word spaces and CJK boundaries, leaving tracking and glyph shapes intact."""
+    width = region.get('justify_width')
+    if not width or width <= layout['width'] + .005:
+        return layout
+    text = region['text']
+    starts = list(dict.fromkeys(glyph['start'] for glyph in layout['glyphs']))
+    if starts != sorted(starts):
+        return layout  # No visual ordering of bidirectional runs here.
+    math_ends = {s['start']: s['end'] for s in layout.get('segments', ()) if s['kind'] == 'math'}
+    slots = []
+    for left, right in zip(starts, starts[1:]):
+        a, b = text[left], text[right]
+        if text[math_ends.get(left, left + 1):right].endswith(' '):
+            slots.append(right)
+        elif (a not in '（【《“‘「『' and b not in '）】》”’」』，。！？、：；,.!?;:%'
+              and (unicodedata.east_asian_width(a) in 'WF' or unicodedata.east_asian_width(b) in 'WF')):
+            slots.append(right)
+    if not slots:
+        return layout
+    extra = (width - layout['width']) / len(slots)
+    gaps = dict.fromkeys(slots, extra)
+    result = styled_layout(region, colors, gaps=gaps)
+    result['justify_gaps'] = gaps
+    return result
+
+
+def styled_layout(region, colors, *, gaps=None):
     """Shape equal-style runs, align their baselines and retain source indices.
 
     Color changes do not split shaping runs. Math remains an indivisible layout
@@ -45,7 +73,7 @@ def styled_layout(region, colors):
     text = region['text']
     base = {key: region.get(key, 0) for key in FIELDS}
     styles = [dict(base) for _ in text]
-    for run in region['style_runs']:
+    for run in region['style_runs'] if has_styles(region) else ():
         patch = {key: value for key, value in run.items() if key in FIELDS}
         for index in range(run['start'], run['end']):
             styles[index].update(patch)
@@ -75,7 +103,10 @@ def styled_layout(region, colors):
                     style['stroke_width'], tuple(colors[start:end]))
             if not supports(style['font_id'], value):
                 raise ValueError('所选局部字体缺少部分字符，请选择支持这些字符的字体。')
-            part = outline_layout(*args) if value.strip() else _text_layout(*args)
+            if gaps:
+                part = _text_layout(*args, gaps=gaps, offset=start)
+            else:
+                part = outline_layout(*args) if value.strip() else _text_layout(*args)
             pieces.append((start, end, 'text', part, style['letter_spacing']))
             start = end
     cursor, previous_spacing, clusters = 0., 0., 0
@@ -83,6 +114,8 @@ def styled_layout(region, colors):
     for index, (start, end, kind, part, spacing) in enumerate(pieces):
         if index:
             cursor += previous_spacing
+            if gaps:
+                cursor += gaps.get(start, 0)
         x, y = cursor + part['left'], -part['baseline']
         segments.append(dict(start=start, end=end, kind=kind, x=x, y=y, layout=part))
         if part['body']:

@@ -3,6 +3,12 @@ const assert=require('node:assert/strict');
 const Styles=require('../src/ai_text_sharpener/web/text-styles.js');
 const Batch=require('../src/ai_text_sharpener/web/batch-style.js');
 const Geometry=require('../src/ai_text_sharpener/web/canvas-geometry.js');
+test('paragraph alignment skips authored math-only rows but retains literal OCR and inline prose',()=>{
+  const text=' \\[x\\]  \\(y\\) ';
+  assert.equal(Styles.hasProse({text,text_format:'inline_math'}),false);
+  assert.equal(Styles.hasProse({text,original_text:text}),true);
+  assert.equal(Styles.hasProse({text:'值为'+text,original_text:text}),true);
+});
 const base=()=>({id:'r',text:'中文 Hello',font_id:'regular',font_size:32,letter_spacing:0,stroke_width:0,color:'#123456',enabled:true});
 
 test('overlapping edits merge without altering other attributes or characters',()=>{

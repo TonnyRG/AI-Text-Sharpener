@@ -101,6 +101,16 @@
       }
     return ranges;
   }
+  function hasProse(r){
+    if(r.text_format!=='inline_math'&&r.text===(r.original_text??r.text))return true;
+    const text=r.text||'';
+    let end=0;
+    for(const [start,stop] of mathRanges(text)){
+      if(text.slice(end,start).trim())return true;
+      end=stop;
+    }
+    return !!text.slice(end).trim();
+  }
   function normalizeInput(text){
     let end=0;const pieces=[];
     for(const [start,stop] of mathRanges(text)){
@@ -122,6 +132,6 @@
     const start=Array.from(r.text.slice(0,start16)).length,end=Array.from(r.text.slice(0,end16)).length;
     check(r,start,end);return {start,end,start16,end16};
   }
-  const api={apply,common,clearKeys,edit,selection,normalizeInput};
+  const api={apply,common,clearKeys,edit,selection,normalizeInput,hasProse};
   if(typeof module==='object'&&module.exports)module.exports=api;else root.TextStyles=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

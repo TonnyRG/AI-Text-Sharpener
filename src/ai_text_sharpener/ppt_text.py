@@ -137,7 +137,7 @@ def text_pieces(region, layout):
         text = region['text'][start:end]
         if not text.strip():
             continue
-        part_region = dict(region, text=text, original_text=text, text_format='plain')
+        part_region = dict(region, text=text, original_text=text, text_format='plain', justify_width=None)
         for prefix in ('style', 'color'):
             if region.get(prefix + '_text') != region['text']:
                 continue
@@ -147,13 +147,16 @@ def text_pieces(region, layout):
                                            for run in region.get(prefix + '_runs', [])
                                            if run['start'] < end and run['end'] > start]
         part = region_layout(part_region)
+        extra = sum(gap for i, gap in layout.get('justify_gaps', {}).items() if start < i < end)
+        if extra:
+            part = dict(part, advance=part['advance'] + extra, width=part['width'] + extra)
         result.append(dict(start=start, end=end, kind='text', layout=part,
                            x=first['x']-first['layout']['left']+part['left'],
                            y=layout['baseline']-part['baseline']))
     return result
 
 
-def native_inline_label(region, styles):
+def native_inline_label(region, styles, gaps=None):
     """Flow explicit roman labels such as EC_{50} with editable prose.
 
     Deliberately narrow: complex math and standalone formulas retain their
@@ -191,6 +194,8 @@ def native_inline_label(region, styles):
         # shrinking sz as well would make the subscript doubly small.
         formatted.extend([dict(style, color=color,
                                baseline=-25000 if match[2] == '_' else 30000)] * len(script))
+        if gaps and span.end in gaps:
+            formatted[-1] = dict(formatted[-1], letter_spacing=style['letter_spacing'] + gaps[span.end])
     return ''.join(chars), formatted
 
 
@@ -308,7 +313,12 @@ def add_editable_page(slide, svg, page, left, top, width, height):
             return False  # Unopened legacy projects still use their vector math.
         layout = region_layout(region)
         styles = character_styles(region)
-        native = native_inline_label(region, styles)
+        # Each OCR line is its own Office frame, hence always a paragraph's
+        # last line. Carry the measured extra spaces in editable runs.
+        gaps = layout.get('justify_gaps', {})
+        for index, extra in gaps.items():
+            styles[index - 1]['letter_spacing'] += extra
+        native = native_inline_label(region, styles, gaps)
         if native:
             native = fit_native_label(native, layout)
             piece = dict(start=0, end=len(region['text']), x=0, y=0, layout=layout)

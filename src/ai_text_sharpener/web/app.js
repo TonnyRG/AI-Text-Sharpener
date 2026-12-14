@@ -48,6 +48,8 @@ for(const list of document.querySelectorAll('[data-tabs]')){
 
 function updateCanvasTools(){
   document.body.classList.toggle('drawing-mode',!!drawingTool);
+  $('brushOptions').hidden=drawingTool!=='brush';
+  $('canvasOptions').hidden=drawingTool==='brush';
   for(const [id,active] of [['selectBtn',!drawingTool&&!editingBox],['drawBtn',drawingTool==='add'],['areaScanBtn',drawingTool==='scan'],['formulaBoxBtn',drawingTool==='formula'],['brushBtn',drawingTool==='brush']]){
     $(id).classList.toggle('active',active);
     $(id).setAttribute('aria-pressed',String(active));
@@ -356,6 +358,8 @@ $('pages').ondrop=event=>{
 function renderProject() {
   const p = page();
   $('welcome').hidden = !!p; $('editor').hidden = !p;
+  $('newBtn').hidden=!project;
+  $('importBtn').hidden=!p;
   $('pageTitle').textContent = p ? p.name : '未打开项目';
   $('pageMeta').textContent = p ? `${p.width} × ${p.height} px · ${project.name}` : '';
   $('pageCount').textContent = project?.pages.length || 0;
@@ -419,18 +423,23 @@ function updateBatchAvailability(){
   const reference=regions.find(r=>r.id===styleReferenceId);
   $('styleReferenceField').disabled=busy||!regions.some(BatchStyle.referenceable);
   for(const input of $('referenceStyleOptions').querySelectorAll('input'))input.disabled=busy;
-  $('unifyStyleBtn').disabled=busy||!referenceStyleFields().length||!BatchStyle.referenceable(reference)||!regions.some(r=>r.id!==reference.id&&!r.locked&&BatchStyle.referenceable(r));
+  const fields=referenceStyleFields();
+  const labels={font_id:'字体 / 字重',font_size:'字号',letter_spacing:'字距',stroke_width:'笔画加粗'};
+  $('styleOptionSummary').textContent='统一属性 · '+(fields.length===4?'全部':fields.map(f=>labels[f]).join('、')||'未选择');
+  $('unifyStyleBtn').disabled=busy||!fields.length||!BatchStyle.referenceable(reference)||!regions.some(r=>r.id!==reference.id&&!r.locked&&BatchStyle.referenceable(r));
   const count=RegionReview.preservable(page(),regions).length;
   $('preserveSelectedBtn').disabled=busy||!count;
   $('preserveSelectedBtn').textContent=count?`保留选中原图 · ${count}`:'保留选中原图';
   $('preserveSelectedBtn').title=regions.some(r=>r.locked)?'锁定区域不参与修改':'';
-  const alignable=CanvasGeometry.alignmentTargets(regions).length;
+  const alignable=CanvasGeometry.alignmentTargets(regions);
   for(const id of ['batchRotationField','applyBatchRotationBtn'])
     $(id).disabled=busy||selection().length<2||!BatchStyle.targets(regions,'rotation').length;
   for(const button of $('batchAlignment').querySelectorAll('button')){
-    button.disabled=busy||mode==='original'||alignable<(button.dataset.align.startsWith('distribute')?3:2)||
-      CanvasGeometry.alignmentTargets(regions).some(r=>!liveLayers.has(r.id));
-    button.title=mode==='original'?'请切换到重绘视图':'按所选区域对齐，跳过锁定及保留原图区域';
+    const justify=button.dataset.align==='justify';
+    const targets=justify?CanvasGeometry.paragraphLines(regions.filter(TextStyles.hasProse)):alignable;
+    button.disabled=busy||mode==='original'||targets.length<(button.dataset.align.startsWith('distribute')?3:2)||
+      targets.some(r=>!liveLayers.has(r.id));
+    button.title=mode==='original'?'请切换到重绘视图':justify?'选择同一段的多行水平文字，末行左对齐 Ctrl+J':'按所选区域对齐，跳过锁定及保留原图区域';
   }
   for(const [id,key] of [...batchFields,['batchFontField','font_id'],['batchFontSearch','font_id'],['batchColorField','color'],['batchColorText','color']])
     $(id).disabled=busy||!BatchStyle.targets(regions,key).length;
@@ -516,16 +525,18 @@ $('batchRotationField').onkeydown=e=>{
 };
 for(const button of $('batchAlignment').querySelectorAll('button'))button.onclick=safeRun(()=>{
   if(busy||mode==='original')return;
-  const changes=CanvasGeometry.alignSelection(selectedRegions(),button.dataset.align);
+  const targets=button.dataset.align==='justify'?selectedRegions().filter(TextStyles.hasProse):selectedRegions();
+  const changes=CanvasGeometry.alignSelection(targets,button.dataset.align);
   if(!changes.length)return;
+  const reflow=changes.some(patch=>'justify_width' in patch);
   history();
   for(const patch of changes){
     const r=page().regions.find(r=>r.id===patch.id);
     Object.assign(r,patch,{score:null,fit_status:'edited',alternatives:[]});
     delete r.reviewed_signature;delete r.alignment_adjustment;
-    transformLiveRegion(r);
+    if(!reflow)transformLiveRegion(r);
   }
-  markDirty(true);renderRegions();renderInspector();setBusy(busy);
+  markDirty(!reflow);renderRegions();renderInspector();setBusy(busy);
 });
 function renderGeometryFields(r) {
   const rounded=v=>Math.round(v*1000)/1000;
@@ -545,13 +556,13 @@ function renderInspector() {
   $('regionName').textContent=`区域 ${page().regions.indexOf(r)+1}`;
   renderFitStatus(r);renderReviewActions();renderColorControls();
   $('textField').value=r.text; $('originalText').textContent=`原识别：${r.original_text||'手动添加'}`;
-  $('enabledField').checked=r.enabled; $('lockedField').checked=!!r.locked;
+  $('lockedField').checked=!!r.locked;
   renderGeometryFields(r);$('colorField').value=r.color;
   renderBoxFields();
   $('colorValue').textContent=r.color.toUpperCase(); $('eraseField').value=r.erase_mode||'gradient';
   $('eraseColorLabel').hidden=r.erase_mode!=='solid';$('eraseColorField').value=r.erase_color||'#ffffff';
   $('scoreText').textContent=r.score==null?'':`相似度 ${(r.score*100).toFixed(1)}`;
-  $('fitNote').textContent=r.fit_note||'可尝试不同字体候选，再对照原图微调。';
+  $('fitNote').textContent=r.fit_note||'';
   fontOptions(); $('alternatives').replaceChildren();
   $('alternativesPanel').hidden=!r.alternatives?.length;
   for(const c of r.alternatives||[]) {
@@ -581,7 +592,6 @@ function changeField(id,key,convert=v=>v) {
     history(['text','latex','font_size','letter_spacing','stroke_width','x','y','rotation','source_rotation'].includes(key)?id:null);r[key]=value;Object.assign(r,localStylePatch);
     if(['text','latex','font_id','font_size','letter_spacing','stroke_width','x','y','rotation','source_rotation'].includes(key)){r.score=null;r.fit_status='edited';r.alternatives=[];$('alternatives').replaceChildren();$('alternativesPanel').hidden=true;}
     if(key==='erase_mode')$('eraseColorLabel').hidden=value!=='solid';
-    if(key==='enabled'){r.preserve_original=!value;if(value)r.fit_status='edited';delete r.reviewed_signature;}
     if(key==='text'){
       r.text_format='inline_math';
       renderColorControls();
@@ -595,7 +605,7 @@ changeField('textField','text',TextStyles.normalizeInput);changeField('fontField
 changeField('spacingField','letter_spacing',v=>CanvasGeometry.roundStyle(Number(v)));changeField('xField','x',Number);changeField('yField','y',Number);
 changeField('rotationField','rotation',Number);changeField('sourceRotationField','source_rotation',Number);
 changeField('strokeField','stroke_width',Number);
-changeField('colorField','color');changeField('enabledField','enabled');changeField('lockedField','locked');changeField('eraseField','erase_mode');changeField('eraseColorField','erase_color');
+changeField('colorField','color');changeField('lockedField','locked');changeField('eraseField','erase_mode');changeField('eraseColorField','erase_color');
 $('fontSearch').oninput=fontOptions;
 $('recognizeTextBtn').onclick=safeRun(async()=>{
   const r=region();
@@ -651,7 +661,9 @@ function showCanvasLayers() {
   $('resultImage').hidden=original||!!$('liveResult').firstChild;
   $('overlay').hidden=peeking;
   $('peekBtn').classList.toggle('active',peeking);
-  $('peekBtn').textContent=peeking?'松开返回重绘':'按住看原图';
+  // Reserve the comparison button's width so view changes never resize the canvas.
+  $('peekBtn').style.visibility=mode==='original'?'hidden':'visible';
+  $('peekBtn').textContent=peeking?'松开返回':'按住对比';
 }
 function peekOriginal(value) {
   if(!page()||pointer)return;
@@ -1202,6 +1214,9 @@ document.addEventListener('keydown',safeRun(async e=>{
   if(document.activeElement.closest?.('dialog')||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;
   if(e.key==='Escape'){peekOriginal(false);cancelCanvasPointer();drawingTool=null;editingBox=false;updateBoxButton();setSelection([]);}
   if(e.target.closest?.('#pagesPanel'))return;
+  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='j'&&selection().length>1){
+    e.preventDefault();$('batchAlignment').querySelector('[data-align="justify"]').click();return;
+  }
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();deleteSelection();return;}
   const directions={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
   const moving=selectedRegions().filter(r=>r.enabled&&!r.locked);
@@ -1231,7 +1246,8 @@ function renderReviewActions(){
   const r=region();if(!r)return;
   const hints=RegionReview.reasons(page(),r),pending=RegionReview.pending(page(),r);
   $('regionReviewHint').textContent=pending?hints.join(' · '):'';
-  $('preserveBtn').disabled=busy||(!r.enabled&&!pending)||!!r.locked;
+  $('preserveBtn').textContent=r.enabled?'保留原图':'恢复重绘';
+  $('preserveBtn').disabled=busy||!!r.locked;
   $('preserveBtn').title=r.locked?'请先取消锁定样式':'';
 }
 function preserveRegion(id){
@@ -1275,7 +1291,13 @@ function renderReviewList(){
 $('reviewBtn').onclick=()=>{if(busy||!project)return;renderReviewList();$('reviewDialog').showModal();};
 $('reviewScope').onchange=renderReviewList;
 for(const id of ['closeReview','doneReview'])$(id).onclick=()=>$('reviewDialog').close();
-$('preserveBtn').onclick=()=>preserveRegion(selectedId);
+$('preserveBtn').onclick=()=>{
+  const r=region();if(!r||busy||r.locked)return;
+  if(r.enabled)return preserveRegion(r.id);
+  history();Object.assign(r,{enabled:true,preserve_original:false,fit_status:'edited'});
+  delete r.reviewed_signature;
+  markDirty();renderRegions();renderInspector();setBusy(busy);
+};
 $('preserveSelectedBtn').onclick=()=>{
   if(busy||!page())return;
   const regions=selectedRegions(),targets=RegionReview.preservable(page(),regions);
