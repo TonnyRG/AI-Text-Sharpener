@@ -49,7 +49,7 @@ def test_delete_all_then_restore_and_import_while_empty(server):
     assert p['pages'][-1]['name']=='new'
 
 
-@pytest.mark.parametrize('action',['delete','restore'])
+@pytest.mark.parametrize('action',['delete','restore','blank','duplicate'])
 @pytest.mark.parametrize('failure',['stale','unknown','invalid','busy','unauthorized'])
 def test_invalid_delete_restore_is_atomic(server,action,failure):
     p=make_project(server);pid=p['pages'][0]['id']
@@ -101,3 +101,51 @@ def test_deleted_imported_slide_notes_return_unchanged_on_restore(server):
     result=Presentation(export_pages(directory,p))
     assert result.slides[0].notes_slide.notes_text_frame.text=='Original speaker notes 原备注'
     assert not result.slides[1].has_notes_slide
+
+
+def test_duplicate_and_blank_keep_notes_and_edits_independent(server):
+    from ai_text_sharpener.studio_project import image_inputs
+    deck = Presentation()
+    slide = deck.slides.add_slide(deck.slide_layouts[6])
+    stream = io.BytesIO()
+    Image.new('RGB', (160, 90), 'blue').save(stream, format='PNG')
+    slide.shapes.add_picture(stream, 0, 0, width=deck.slide_width, height=deck.slide_height)
+    slide.notes_slide.notes_text_frame.text = 'Original speaker notes 原备注'
+    stream = io.BytesIO()
+    deck.save(stream)
+    store = server.app.store
+    p = store.create('Page clones')
+    store.add_images(p, image_inputs(stream.getvalue(), 'slides.pptx'))
+    first = p['pages'][0]
+    first['retouch_strokes'] = [{'radius': 4, 'points': [[8, 8]]}]
+    first['regions'] = [dict(id='r', text='Test', x=5, y=5, bbox=[5,5,95,40], font_size=24,
+                             enabled=False, color='#123456', font_id='')]
+    store.save(p)
+    p = change(server, p, first['id'], 'duplicate')
+    copied = p['pages'][1]
+    assert copied['id'] != first['id']
+    assert copied['regions'] == first['regions']
+    assert copied['retouch_strokes'] == first['retouch_strokes']
+    assert copied['render_revision'] == -1
+    copied['regions'][0]['text'] = 'Copy'
+    p = post(server, '/api/save', p)
+    assert p['pages'][0]['regions'][0]['text'] == 'Test'
+    p = change(server, p, first['id'], 'blank')
+    assert [page['id'] for page in p['pages'][::2]] == [first['id'], copied['id']]
+    blank = p['pages'][1]
+    assert blank['regions'] == [] and 'source_pptx' not in blank
+    directory = store.directory(p['id'])
+    with Image.open(directory / (blank['id'] + '.png')) as image:
+        assert image.size == (first['width'], first['height'])
+        assert image.getpixel((0,0)) == (255,255,255)
+    result = Presentation(export_pages(directory, p))
+    assert not result.slides[1].has_notes_slide
+    for i in (0, 2):
+        assert result.slides[i].notes_slide.notes_text_frame.text == 'Original speaker notes 原备注'
+
+
+def test_blank_after_deleting_last_page(server):
+    p = server.app.store.create('Empty')
+    p = change(server, p, None, 'blank')
+    assert len(p['pages']) == 1
+    assert (p['pages'][0]['width'], p['pages'][0]['height']) == (1600, 900)

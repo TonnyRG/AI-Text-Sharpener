@@ -2,34 +2,77 @@
 <html lang="zh-CN">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>文字重绘 · AI Text Sharpener</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/app.css"></head>
 <body>
+<svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M2 7V5a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7Z M2 9h20"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 5 3 11l6 6M3 11h12a6 6 0 0 1 0 12h-3"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 5 6 6-6 6M21 11H9a6 6 0 0 0 0 12h3"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3m-8 0H5a2 2 0 0 1-2-2v-3M2 12h20"/></symbol>
+  <symbol id="i-stack" viewBox="0 0 24 24"><path d="M6 3h12v3M3 9h16v12H3zM9 6h13v11"/></symbol>
+  <symbol id="i-review" viewBox="0 0 24 24"><path d="M9 5H5a2 2 0 0 0-2 2v13h18V7a2 2 0 0 0-2-2h-4M9 3h6v4H9zM8 13l3 3 5-5"/></symbol>
+  <symbol id="i-keyboard" viewBox="0 0 24 24"><path d="M2 5h20v14H2zM6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M9 9a3 3 0 1 1 4 2.83q-1 .5-1 2M12 17h.01"/></symbol>
+  <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M3 15v6h18v-6"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 21V3m-7 7 7-7 7 7"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v18m7-7-7 7-7-7"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><path d="M8 3h13v14H8zM4 7H3v14h13v-1"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></symbol>
+  <symbol id="i-pointer" viewBox="0 0 24 24"><path d="M4 3l15 11-7 1-4 6zM12 15l4 6"/></symbol>
+  <symbol id="i-type" viewBox="0 0 24 24"><path d="M3 7V4h18v3M12 4v16m-4 0h8"/></symbol>
+  <symbol id="i-area" viewBox="0 0 24 24"><path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M3 12h.1M21 12h.1M12 3h.1M12 21h.1"/></symbol>
+  <symbol id="i-formula" viewBox="0 0 24 24"><path d="M3 21c6 1 5-20 11-18M4 10h9M13 13l7 7m0-7-7 7"/></symbol>
+  <symbol id="i-eraser" viewBox="0 0 24 24"><path d="m3 14 11-11 7 7-11 11H8l-5-5zM8 9l7 7M9 21h12"/></symbol>
+  <symbol id="i-compare" viewBox="0 0 24 24"><path d="M9 4H3v16h6m6 0h6V4h-6M12 2v20"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 7M20 4v7h-7"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0M15 15l6 6"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M4 12h.1M12 12h.1M20 12h.1"/></symbol>
+</svg>
 <header class="topbar">
   <div class="brand"><img src="/icon.svg" alt=""><strong>文字重绘</strong></div>
-  <button id="helpBtn" class="quiet">使用说明</button>
+  <div class="workspace-tools">
+    <select id="projectSelect" aria-label="切换项目"><option value="">选择项目</option></select>
+    <button id="manageWorkspacesBtn" title="管理工作区" aria-label="管理工作区"><svg class="ui-icon" aria-hidden="true"><use href="#i-more"/></svg></button>
+    <button id="newBtn" hidden title="导入为新项目" aria-label="导入为新项目"><svg class="ui-icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+    <button id="importBtn" hidden title="在当前页之后导入图片或 PPTX"><svg class="ui-icon" aria-hidden="true"><use href="#i-folder"/></svg><span>导入</span></button>
+    <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp,.pptx" multiple hidden>
+  </div>
+  <div class="history-actions">
+    <button id="undoBtn" title="撤销 Ctrl+Z" aria-label="撤销" disabled><svg class="ui-icon" aria-hidden="true"><use href="#i-undo"/></svg></button>
+    <button id="redoBtn" title="重做 Ctrl+Shift+Z / Ctrl+Y" aria-label="重做" disabled><svg class="ui-icon" aria-hidden="true"><use href="#i-redo"/></svg></button>
+  </div>
+  <div class="batchbar" role="group" aria-label="页面识别与复核">
+    <button id="analyzeBtn" disabled title="识别本页"><svg class="ui-icon" aria-hidden="true"><use href="#i-scan"/></svg><span>识别本页</span></button>
+    <button id="analyzeAllBtn" disabled title="批量识别"><svg class="ui-icon" aria-hidden="true"><use href="#i-stack"/></svg><span>批量识别</span></button>
+    <button id="reviewBtn" disabled title="集中复核"><svg class="ui-icon" aria-hidden="true"><use href="#i-review"/></svg><span id="reviewLabel">集中复核</span></button>
+  </div>
+  <div class="actions">
+    <button id="shortcutsBtn" title="快捷键 F1" aria-label="快捷键"><svg class="ui-icon" aria-hidden="true"><use href="#i-keyboard"/></svg><span>快捷键</span></button>
+    <button id="helpBtn" title="使用说明" aria-label="使用说明"><svg class="ui-icon" aria-hidden="true"><use href="#i-help"/></svg><span>帮助</span></button>
+    <button id="exportBtn" class="primary" title="导出 Ctrl+Shift+S" disabled><svg class="ui-icon" aria-hidden="true"><use href="#i-export"/></svg><span>导出</span></button>
+  </div>
 </header>
 <main>
   <aside class="library">
-    <div class="section-top"><span>工作区</span><div class="workspace-tools"><button id="manageWorkspacesBtn" class="quiet">管理</button><button id="newBtn" hidden class="icon-btn" title="导入为新项目">＋</button></div></div>
-    <select id="projectSelect" aria-label="切换项目"><option value="">选择项目</option></select>
-    <button id="importBtn" hidden title="导入到当前页之后；支持拖入图片或 PPTX" class="import-btn">＋ 导入图片 / PPTX</button>
-    <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp,.pptx" multiple hidden>
     <div class="panel-tabs library-tabs" role="tablist" aria-label="工作区导航" data-tabs="library">
       <button id="pagesTab" role="tab" aria-selected="true" aria-controls="pagesPanel" data-panel="pagesPanel">页面 <span id="pageCount" class="count">0</span></button>
       <button id="regionsTab" role="tab" aria-selected="false" aria-controls="regionsPanel" data-panel="regionsPanel" tabindex="-1">本页文字 <span id="regionCount" class="count">0</span></button>
     </div>
-    <section id="pagesPanel" class="library-panel" role="tabpanel" aria-labelledby="pagesTab"><div class="page-order-tools" role="group" aria-label="页面管理"><button id="pageUpBtn" title="上移当前页（缩略图中 Ctrl+↑）" disabled>↑ 上移</button><button id="pageDownBtn" title="下移当前页（缩略图中 Ctrl+↓）" disabled>↓ 下移</button><button id="deletePageBtn" class="danger" title="删除当前页（可撤销）" disabled>删除页</button></div><div id="pages" class="pages"><p class="muted empty-small">暂无页面</p></div></section>
+    <section id="pagesPanel" class="library-panel" role="tabpanel" aria-labelledby="pagesTab">
+      <div id="pages" class="pages"><p class="muted empty-small">暂无页面</p></div>
+      <div class="page-order-tools" role="group" aria-label="页面管理">
+        <button id="pageUpBtn" title="上移当前页 Ctrl+↑" disabled><svg class="ui-icon" aria-hidden="true"><use href="#i-up"/></svg>上移</button>
+        <button id="pageDownBtn" title="下移当前页 Ctrl+↓" disabled><svg class="ui-icon" aria-hidden="true"><use href="#i-down"/></svg>下移</button>
+        <button id="duplicatePageBtn" title="复制当前页 Ctrl+Shift+D" disabled><svg class="ui-icon" aria-hidden="true"><use href="#i-copy"/></svg>复制</button>
+        <button id="deletePageBtn" title="删除当前页 Delete" disabled><svg class="ui-icon" aria-hidden="true"><use href="#i-trash"/></svg>删除</button>
+      </div>
+    </section>
     <section id="regionsPanel" class="library-panel" role="tabpanel" aria-labelledby="regionsTab" hidden><div id="regions" class="regions"></div></section>
-    <div class="library-foot" title="编辑后自动保存"><span id="saveState" role="status"></span></div>
   </aside>
   <section class="workspace">
-    <div class="toolbar">
-      <div><strong id="pageTitle">未打开项目</strong><small id="pageMeta"></small></div>
-      <div class="actions"><div class="history-actions"><button id="undoBtn" title="撤销 Ctrl+Z" disabled>↶</button><button id="redoBtn" title="重做 Ctrl+Shift+Z / Ctrl+Y" disabled>↷</button></div><button id="exportBtn" class="primary" disabled>导出…</button></div>
-    </div>
-    <div class="batchbar">
-      <div class="command-group" role="group" aria-label="页面识别"><button id="analyzeBtn" disabled>识别本页</button><button id="analyzeAllBtn" disabled title="选择重新识别全部页面，或仅处理未完成页面">批量识别…</button></div>
-      <div class="command-group" role="group" aria-label="结果校对"><button id="reviewBtn" disabled>集中复核</button></div>
-      <span id="batchSummary" class="muted"></span>
-    </div>
     <div id="welcome" class="welcome">
       <h1>导入文件</h1>
 
@@ -38,21 +81,41 @@
     </div>
     <div id="editor" class="editor" hidden>
       <div class="viewbar">
-        <div class="canvas-tools" role="group" aria-label="画布编辑工具"><button id="selectBtn" class="active" aria-pressed="true" title="空白处拖动框选；框内移动、四角缩放、圆点旋转；点击空白取消选择">选择 / 移动</button><button id="drawBtn" aria-pressed="false" title="在原图上框选要重绘的文字">＋ 添加文字</button><button id="areaScanBtn" aria-pressed="false" title="在原图上拖出要重新识别的范围">框选识别</button><button id="formulaBoxBtn" aria-pressed="false" title="框住完整公式，用底色覆盖选区并输入 LaTeX">框选公式</button><button id="brushBtn" aria-pressed="false" title="涂抹背景残影，松开修复，Ctrl+Z 撤销">擦除笔刷</button></div>
-        <div class="view-tools"><div class="segmented" id="viewModes" role="group" aria-label="画布视图"><button data-mode="original" class="active">原图</button><button data-mode="result">重绘</button></div><button id="peekBtn" title="按住查看原图，松开返回；也可用键盘空格或回车" disabled>按住对比</button></div>
+        <div class="canvas-tools" role="group" aria-label="画布编辑工具">
+          <button id="selectBtn" class="active" aria-pressed="true" title="选择 / 移动"><svg class="ui-icon" aria-hidden="true"><use href="#i-pointer"/></svg><span>选择</span></button>
+          <button id="drawBtn" aria-pressed="false" title="添加文字"><svg class="ui-icon" aria-hidden="true"><use href="#i-type"/></svg><span>添加文字</span></button>
+          <button id="areaScanBtn" aria-pressed="false" title="框选识别"><svg class="ui-icon" aria-hidden="true"><use href="#i-area"/></svg><span>框选识别</span></button>
+          <button id="formulaBoxBtn" aria-pressed="false" title="框选公式"><svg class="ui-icon" aria-hidden="true"><use href="#i-formula"/></svg><span>框选公式</span></button>
+          <button id="brushBtn" aria-pressed="false" title="擦除笔刷"><svg class="ui-icon" aria-hidden="true"><use href="#i-eraser"/></svg><span>擦除笔刷</span></button>
+        </div>
+        <div class="view-tools">
+          <div class="segmented" id="viewModes" role="group" aria-label="画布视图"><button data-mode="original" class="active">原图</button><button data-mode="result">重绘</button></div>
+          <button id="peekBtn" title="按住对比原图" aria-label="按住对比原图" disabled><svg class="ui-icon" aria-hidden="true"><use href="#i-compare"/></svg></button>
+        </div>
       </div>
-      <div id="viewport" class="viewport"><div id="sheet" class="sheet"><img id="sourceImage" alt="原始图片" draggable="false"><img id="resultImage" alt="文字重绘结果" draggable="false" hidden><div id="liveResult" aria-label="实时重绘结果" hidden></div><svg id="overlay" aria-label="文字区域画布"></svg></div></div>
+      <div id="viewport" class="viewport" tabindex="0" aria-label="幻灯片画布"><div id="sheet" class="sheet"><img id="sourceImage" alt="原始图片" draggable="false"><img id="resultImage" alt="文字重绘结果" draggable="false" hidden><div id="liveResult" aria-label="实时重绘结果" hidden></div><svg id="overlay" aria-label="文字区域画布"></svg></div></div>
       <div class="canvas-foot">
         <label id="brushOptions" hidden>笔刷直径 <input id="brushSize" type="number" min="2" max="200" step="2" value="24" aria-label="笔刷直径"> px</label>
         <div id="canvasOptions" class="canvas-display" role="group" aria-label="画布显示设置"><label><input type="checkbox" id="boxesChk" checked> 文字框</label><label title="移动对齐页面或文字框；旋转吸附常用角度及其他文字角度；按住 Alt 临时关闭"><input type="checkbox" id="snapChk" checked> 对齐吸附</label></div>
-        <div class="canvas-zoom"><select id="zoom" aria-label="缩放"><option value="fit">适应窗口</option><option value="1">100%</option><option value="2">200%</option></select><button id="previewBtn" aria-label="刷新预览" title="刷新预览 Ctrl+Enter">↻</button></div>
+        <div class="page-nav">
+          <button id="previousPage" title="上一页 PageUp" aria-label="上一页"><svg class="ui-icon" aria-hidden="true"><use href="#i-back"/></svg></button>
+          <span id="pageTitle"></span>
+          <button id="nextPage" title="下一页 PageDown" aria-label="下一页"><svg class="ui-icon" aria-hidden="true"><use href="#i-next"/></svg></button>
+        </div>
+        <div class="canvas-zoom">
+          <button id="previewBtn" aria-label="刷新预览" title="刷新预览 Ctrl+Enter"><svg class="ui-icon" aria-hidden="true"><use href="#i-refresh"/></svg></button>
+          <select id="zoom" aria-label="缩放"><option value="fit">适应窗口</option></select>
+          <button id="zoomOut" title="缩小 Ctrl+−" aria-label="缩小"><svg class="ui-icon" aria-hidden="true"><use href="#i-minus"/></svg></button>
+          <output id="zoomValue"></output>
+          <button id="zoomIn" title="放大 Ctrl++" aria-label="放大"><svg class="ui-icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+        </div>
         <span id="canvasHint" role="status"></span>
       </div>
     </div>
     <div id="jobBar" class="jobbar" hidden><div><span class="spinner"></span><span id="jobMessage">处理中…</span><button id="cancelBtn">取消</button></div><progress id="progress" max="100" value="0"></progress></div>
   </section>
   <aside class="inspector" aria-label="区域属性">
-    <div class="inspector-title"><strong>区域属性</strong></div>
+    <div class="inspector-title"><strong>文字属性</strong><span id="saveState" role="status"></span></div>
     <div id="noSelection" class="no-selection"><strong>未选择文字区域</strong></div>
     <div id="multiSelection" hidden>
       <div class="region-summary"><strong id="selectionCount"></strong><p id="batchScope" class="field-help"></p></div>
@@ -99,9 +162,13 @@
     </div>
     <div id="properties" hidden>
       <div class="region-summary">
-        <div class="region-head"><strong id="regionName">区域</strong><span id="fitBadge" class="badge">待匹配</span></div>
-        <div class="toggle-row"><button id="preserveBtn">保留原图</button><label title="锁定后不参与自动匹配或画布拖动"><input id="lockedField" type="checkbox"> 锁定样式</label></div>
-      <p id="regionReviewHint" class="field-help"></p></div>
+        <div class="region-head">
+          <span id="regionName"></span><span id="fitBadge" class="badge"></span>
+          <label class="lock-control" title="锁定样式"><input id="lockedField" type="checkbox" aria-label="锁定样式"><svg class="ui-icon" aria-hidden="true"><use href="#i-lock"/></svg></label>
+          <button id="preserveBtn">保留原图</button>
+        </div>
+        <p id="regionReviewHint" class="field-help"></p>
+      </div>
       <div class="panel-tabs inspector-tabs" role="tablist" aria-label="区域编辑选项" data-tabs="inspector">
         <button id="textEditTab" role="tab" aria-selected="true" aria-controls="textEditPanel" data-panel="textEditPanel">文字编辑</button>
         <button id="sourceEditTab" role="tab" aria-selected="false" aria-controls="sourceEditPanel" data-panel="sourceEditPanel" tabindex="-1">原图修复</button>
@@ -110,7 +177,7 @@
       <details class="property-section" open>
         <summary><span>内容</span></summary>
         <div class="section-body">
-          <label id="plainTextLabel" class="field">文字内容<textarea id="textField" rows="2" placeholder="文字或 LaTeX，如 \[w_C\]" title="选中文字后右键调整局部样式；支持 LaTeX，如 \[w_C\]"></textarea></label>
+          <label id="plainTextLabel" class="field"><textarea aria-label="文字内容" id="textField" rows="2" placeholder="文字或 LaTeX，如 \[w_C\]" title="选中文字后右键调整局部样式；支持 LaTeX，如 \[w_C\]"></textarea></label>
           <details class="field-details"><summary>识别原文与重识别</summary>
             <div id="originalText" class="muted original-text"></div>
             <button id="recognizeTextBtn" class="rescan-text" title="从此框的原字范围重新识别并匹配文字">重新识别文字</button>
@@ -121,8 +188,8 @@
         <summary><span>字体与样式</span><span id="scoreText" class="section-meta"></span></summary>
         <div class="section-body">
           <div id="fontControls">
-            <label class="field" for="fontField">字体 / 字重</label>
-            <input id="fontSearch" type="search" placeholder="搜索本机字体…" aria-label="搜索字体">
+            <label class="font-search"><svg class="ui-icon" aria-hidden="true"><use href="#i-search"/></svg>
+            <input id="fontSearch" type="search" placeholder="搜索本机字体…" aria-label="搜索字体"></label>
             <select id="fontField" aria-label="字体及字重"></select>
             <button id="selectSimilarStyleBtn" class="full-width" title="选中本页字号、方向与原字高度相近的文字；可用 Shift 点击增减选择">选择相近字号</button>
           </div>
@@ -227,7 +294,44 @@
   <div class="dialog-actions"><button id="cancelFolder">取消</button><button id="chooseFolder" class="primary">选择此文件夹</button></div>
 </dialog>
 <dialog id="savedDialog" aria-labelledby="savedTitle"><div class="dialog-head"><h2 id="savedTitle">导出完成</h2><button id="closeSaved" class="icon-btn" aria-label="关闭导出结果">×</button></div><label class="field">已保存到<input id="savedPath" type="text" readonly></label><div class="dialog-actions"><button id="doneSaved" class="primary">完成</button></div></dialog>
-<dialog id="helpDialog"><div class="dialog-head"><h2>使用说明</h2><button id="closeHelp" class="icon-btn">×</button></div><ol><li>左侧「页面」切换幻灯片，「本页文字」查找当前页的文字框；右侧「文字编辑」调整文字，「原图修复」处理原字擦除与背景。</li><li>新导入的页面插在当前页之后。左侧可拖动缩略图排序，或使用「上移／下移」与 Ctrl+↑／↓；排序自动保存，可撤销。点击「删除页」或在缩略图上按 Delete 删除页面，Ctrl+Z 可恢复。导入图片后，点击「识别本页」或「批量识别」。识别与拟合在本机运行。</li><li>核对识别文字；编辑后会自动更新预览。若想重新贴合原图，再点「自动匹配字体」。</li><li>调整字体、字重、字号、字距与位置；选中绿色文字框，拖动框内移动、拖动四角缩放、上方圆点旋转，文字随拖动实时变化。字号、字距自动四舍五入为整数。在空白处按住左键拖动可框选完整包含的多个文字框，拖动已选文字可整体移动，Delete 删除；Shift 点击可增减选择，点击空白取消选择。同一段落每行选一个框，在「对齐与分布」点「两端对齐」（Ctrl+J），末行保持左对齐。也可点「保留选中原图」（跳过锁定区域）。右侧也可批量修改字体／字重、字号、字距、笔画和颜色，不同值显示「多种」，每次批量修改可一次撤销。拖动靠近页面中心、边缘或其他文字框时，紫色参考线出现并自动吸附；按住 Alt 临时关闭，或取消「对齐吸附」。方向键可精确微调；在「原图修复」中调整擦除范围时显示橙色框。</li><li>在重绘视图下使用「按住对比」临时查看原图，松开返回；也可切换「原图」与「重绘」检查。复杂图片背景可尝试「纹理局部修复」。</li><li>点击「导出」，选择页面范围和 PPTX、SVG 或 PNG 格式。选择保存文件夹与文件名；全部页面的 SVG / PNG 会按页码打包为 ZIP，同名文件自动编号。左侧「工作区 → 管理」可删除工作区，并在回收站恢复。所有修改自动保存在本机。PPTX 可选「可编辑文字」或「矢量轮廓」。可编辑模式的正文能在演示软件中改字，公式保留轮廓；字体与显示可能有细微差异。SVG 和轮廓 PPTX 继续改字需回到本应用。</li><li>「集中复核」汇总拟合较弱、异常字距、文字相碰等提示。可定位文字、保留单处原图或批量保留本页。</li><li>选中文字框后，可在「字体与样式 → 多色文字」中为当前页或全部页面批量提取颜色。</li><li>Ctrl+Z 撤销，Ctrl+Shift+Z 或 Ctrl+Y 重做；也可点击顶部 ↶ / ↷。输入框编辑、移动、调整 OCR 框、删除及匹配结果均可撤销。每页保留最近 80 步，切换页面、自动保存和导出不会清空；刷新窗口后清空。</li></ol><p>支持水平、倾斜及整行旋转的单行文字；旋转角度可自动识别或手动调整。扫描按文字识别；在「文字内容」中输入 \[...\]、\(...\) 或 $$...$$，自动排版其中的 LaTeX。同一行多色文字可从原图提取，也可选中文字手动着色；弧形、透视变形、逐字竖排、复杂艺术字仍需拆分、校正；低置信识别默认保留原图。拟合分数用于比较候选，不是正确率。</p><p id="dataPath" class="muted"></p></dialog>
+<dialog id="shortcutsDialog" aria-labelledby="shortcutsTitle">
+  <div class="dialog-head"><h2 id="shortcutsTitle">快捷键</h2><button id="closeShortcuts" class="icon-btn" aria-label="关闭快捷键">×</button></div>
+  <div class="shortcut-list">
+    <section><h3>页面</h3>
+      <div>上一页 / 下一页<kbd>PgUp / PgDn</kbd></div>
+      <div>首页 / 末页<kbd>Home / End</kbd></div>
+      <div>新建空白页<kbd>Ctrl + M</kbd></div>
+      <div>复制当前页<kbd>Ctrl + Shift + D</kbd></div>
+      <h3>选中缩略图</h3>
+      <div>切换页面<kbd>↑ / ↓</kbd></div>
+      <div>调整顺序<kbd>Ctrl + ↑ / ↓</kbd></div>
+      <div>移至开头 / 末尾<kbd>Ctrl + Home / End</kbd></div>
+      <div>复制页面<kbd>Ctrl + D</kbd></div>
+      <div>删除页面<kbd>Delete</kbd></div>
+    </section>
+    <section><h3>文字框</h3>
+      <div>全选本页文字框<kbd>Ctrl + A</kbd></div>
+      <div>切换文字框<kbd>Tab / Shift + Tab</kbd></div>
+      <div>编辑内容<kbd>F2</kbd></div>
+      <div>复制文字框<kbd>Ctrl + D</kbd></div>
+      <div>删除文字框<kbd>Delete</kbd></div>
+      <div>移动 1 / 10 像素<kbd>方向键 / Shift + 方向键</kbd></div>
+      <div>两端对齐<kbd>Ctrl + J</kbd></div>
+      <div>退出编辑 / 取消选择<kbd>Esc</kbd></div>
+    </section>
+    <section><h3>文件与编辑</h3>
+      <div>保存<kbd>Ctrl + S</kbd></div>
+      <div>导出<kbd>Ctrl + Shift + S</kbd></div>
+      <div>撤销 / 重做<kbd>Ctrl + Z / Y</kbd></div>
+    </section>
+    <section><h3>视图</h3>
+      <div>放大 / 缩小<kbd>Ctrl + 加号 / 减号</kbd></div>
+      <div>适应窗口<kbd>Ctrl + Alt + O</kbd></div>
+      <div>刷新预览<kbd>Ctrl + Enter</kbd></div>
+    </section>
+  </div>
+</dialog>
+<dialog id="helpDialog"><div class="dialog-head"><h2>使用说明</h2><button id="closeHelp" class="icon-btn">×</button></div><ol><li>左侧「页面」切换幻灯片，「本页文字」查找当前页的文字框；右侧「文字编辑」调整文字，「原图修复」处理原字擦除与背景。</li><li>新导入的页面插在当前页之后。左侧可拖动缩略图排序，或使用「上移／下移」与 Ctrl+↑／↓；排序自动保存，可撤销。点击缩略图下方的「删除」或在缩略图上按 Delete 删除页面，Ctrl+Z 可恢复。导入图片后，点击「识别本页」或「批量识别」。识别与拟合在本机运行。</li><li>核对识别文字；编辑后会自动更新预览。若想重新贴合原图，再点「自动匹配字体」。</li><li>调整字体、字重、字号、字距与位置；选中绿色文字框，拖动框内移动、拖动四角缩放、上方圆点旋转，文字随拖动实时变化。字号、字距自动四舍五入为整数。在空白处按住左键拖动可框选完整包含的多个文字框，拖动已选文字可整体移动，Delete 删除；Shift 点击可增减选择，点击空白取消选择。同一段落每行选一个框，在「对齐与分布」点「两端对齐」（Ctrl+J），末行保持左对齐。也可点「保留选中原图」（跳过锁定区域）。右侧也可批量修改字体／字重、字号、字距、笔画和颜色，不同值显示「多种」，每次批量修改可一次撤销。拖动靠近页面中心、边缘或其他文字框时，紫色参考线出现并自动吸附；按住 Alt 临时关闭，或取消「对齐吸附」。方向键可精确微调；在「原图修复」中调整擦除范围时显示橙色框。</li><li>在重绘视图下按住重绘旁的对比图标临时查看原图，松开返回；也可切换「原图」与「重绘」检查。复杂图片背景可尝试「纹理局部修复」。</li><li>点击「导出」，选择页面范围和 PPTX、SVG 或 PNG 格式。选择保存文件夹与文件名；全部页面的 SVG / PNG 会按页码打包为 ZIP，同名文件自动编号。顶部项目名旁的「⋯」可删除工作区，并在回收站恢复。所有修改自动保存在本机。PPTX 可选「可编辑文字」或「矢量轮廓」。可编辑模式的正文能在演示软件中改字，公式保留轮廓；字体与显示可能有细微差异。SVG 和轮廓 PPTX 继续改字需回到本应用。</li><li>「集中复核」汇总拟合较弱、异常字距、文字相碰等提示。可定位文字、保留单处原图或批量保留本页。</li><li>选中文字框后，可在「字体与样式 → 多色文字」中为当前页或全部页面批量提取颜色。</li><li>Ctrl+Z 撤销，Ctrl+Shift+Z 或 Ctrl+Y 重做；也可点击顶部 ↶ / ↷。输入框编辑、移动、调整 OCR 框、删除及匹配结果均可撤销。每页保留最近 80 步，切换页面、自动保存和导出不会清空；刷新窗口后清空。</li></ol><p>支持水平、倾斜及整行旋转的单行文字；旋转角度可自动识别或手动调整。扫描按文字识别；在「文字内容」中输入 \[...\]、\(...\) 或 $$...$$，自动排版其中的 LaTeX。同一行多色文字可从原图提取，也可选中文字手动着色；弧形、透视变形、逐字竖排、复杂艺术字仍需拆分、校正；低置信识别默认保留原图。拟合分数用于比较候选，不是正确率。</p><p id="dataPath" class="muted"></p></dialog>
 <script src="/canvas-geometry.js"></script>
 <script src="/color-runs.js"></script>
 <script src="/review.js"></script>

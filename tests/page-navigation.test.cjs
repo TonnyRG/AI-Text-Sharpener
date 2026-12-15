@@ -33,7 +33,8 @@ function harness(){
  ctx.api=async(path,body)=>{calls.push(['api',path,body]);return {revision:body.revision+1,pages:body.page_ids.map(id=>({id}))};};
  vm.runInContext(extract('async function reorderPages(', 'async function movePageStep(')+
   extract('function bindHistory()', 'function historySnapshot()')+
-  extract('async function setPageDeleted(', "$('deletePageBtn').onclick")+
+  extract('function focusPage(', 'function labelThumbnail(')+
+  extract('function openChangedPage(', "$('deletePageBtn').onclick")+
   extract('async function upload(files)',"$('fileInput').onchange")+
   extract('async function undoRedo(',"$('undoBtn').onclick"),ctx);
  ctx.pageHistories.set('b',{undo:ctx.undo,redo:ctx.redo});
@@ -168,4 +169,58 @@ test('thumbnail Delete targets its page, blocks bubbling, and ignores held/compo
   ctx.button.onkeydown(event);assert.equal(event.prevented,true);assert.equal(event.stopped,true);
  }
  assert.deepEqual(calls,[['b',true]]);
+});
+
+for(const duplicate of [false,true])test('insert '+(duplicate?'duplicate':'blank')+' after current page and undo to the original', async()=>{
+ const h=deletionHarness(),api=h.ctx.api;
+ h.ctx.api=async(path,body)=>{
+   if(path.endsWith('/duplicate')||path.endsWith('/blank')){
+     assert.equal(path,duplicate?'/api/pages/duplicate':'/api/pages/blank');
+     assert.equal(body.page_id,'b');
+     const p=h.json('project');
+     p.pages.splice(2,0,{id:'new',regions:[],render_revision:-1});p.revision++;return p;
+   }
+   return api(path,body);
+ };
+ h.ctx.dirty=true;
+ await h.run('insertPage('+duplicate+')');
+ assert.equal(h.calls[0],'flush');
+ assert.equal(h.ctx.pageId,'new');
+ assert.deepEqual(h.json('project.pages.map(p=>p.id)'),['a','b','new','c']);
+ await h.run('undoRedo()');
+ assert.equal(h.ctx.pageId,'b');
+ assert.deepEqual(h.json('project.pages.map(p=>p.id)'),['a','b','c']);
+ await h.run('undoRedo(true)');
+ assert.equal(h.ctx.pageId,'new');
+ assert.deepEqual(h.json('project.pages.map(p=>p.id)'),['a','b','new','c']);
+});
+
+test('ordinary keys stay native in inputs, dialogs and IME composition',()=>{
+ const ctx=vm.createContext({busy:false,pointer:null,draggedPageId:null,project:{},page:()=>({regions:[]}),
+   $:()=>null,selection:()=>['a'],selectedId:'a',textStyleContext:null,deleteSelection(){},duplicateSelection(){}});
+ vm.runInContext(extract('function editorShortcut(', "document.addEventListener('keydown',e=>{"),ctx);
+ const event=(key,scope)=>({key,ctrlKey:key==='d',target:{closest:selector=>selector.split(',').includes(scope)?{}:null}});
+ for(const key of ['Delete','Backspace','d','PageDown','Home','ArrowRight','Tab']){
+   for(const scope of ['textarea','input','select','dialog','#textStyleMenu','[contenteditable]'])
+     assert.equal(ctx.editorShortcut(event(key,scope)),undefined);
+   assert.equal(ctx.editorShortcut({...event(key),isComposing:true}),undefined);
+ }
+ assert.equal(ctx.editorShortcut(event('Delete')),ctx.deleteSelection);
+ assert.equal(ctx.editorShortcut(event('d')),ctx.duplicateSelection);
+ assert.equal(ctx.editorShortcut(event('Delete','#pagesPanel')),undefined);
+});
+
+test('duplicated regions do not erase a second source area or share local styling',()=>{
+ const rows=[{id:'a',enabled:true,x:12,y:8,erase_mode:'solid',style_runs:[{font_size:20}]},
+   {id:'b',enabled:true,locked:true},{id:'c',enabled:false}];
+ const page={regions:rows,width:800,height:450};
+ let selected,history=0;
+ const ctx=vm.createContext({page:()=>page,selectedRegions:()=>rows,clone:structuredClone,
+   crypto:{randomUUID:()=> 'new-id'},history(){history++},markDirty(){},focusCanvas(){},setSelection(ids){selected=ids}});
+ vm.runInContext(extract('function duplicateSelection()', 'function moveSelection('),ctx);
+ ctx.duplicateSelection();
+ assert.equal(history,1);assert.equal(rows.length,4);
+ assert.equal(rows[3].erase_mode,'none');assert.notEqual(rows[0].id,rows[3].id);
+ assert.equal(selected[0],rows[3].id);assert.equal(rows[3].x,22);
+ rows[3].style_runs[0].font_size=35;assert.equal(rows[0].style_runs[0].font_size,20);
 });

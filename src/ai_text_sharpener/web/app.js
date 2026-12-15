@@ -129,8 +129,8 @@ function markDirty(geometryReady=false) {
   dirty = true; mutation++; $('saveState').textContent = '未保存';
   page().render_revision=-1;
   if(page().status==='partial'){
-    const label=$('pages').querySelector('.page-card.selected span');
-    if(label)label.textContent=`${project.pages.indexOf(page())+1}. ${page().name} · ${pageStatusLabel(page())}`;
+    const card=$('pages').querySelector('.page-card.selected');
+    if(card)labelThumbnail(card,page(),project.pages.indexOf(page()));
   }
   $('canvasHint').textContent = '预览待更新…';
   queuePreview();
@@ -216,7 +216,21 @@ function updatePageOrderControls(){
   const index=project?.pages.findIndex(p=>p.id===pageId)??-1;
   $('pageUpBtn').disabled=busy||index<=0;
   $('pageDownBtn').disabled=busy||index<0||index===project.pages.length-1;
-  $('deletePageBtn').disabled=busy||index<0;
+  $('deletePageBtn').disabled=$('duplicatePageBtn').disabled=busy||index<0;
+  $('previousPage').disabled=busy||index<=0;
+  $('nextPage').disabled=busy||index<0||index===project.pages.length-1;
+  $('pageTitle').textContent=index<0?'':(index+1)+' / '+project.pages.length;
+}
+function focusPage(id=pageId){
+  const card=$('pages').querySelector('[data-page-id="'+id+'"]');
+  card?.focus({preventScroll:true});
+  card?.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+function labelThumbnail(card,item,index){
+  const name=(index+1)+'. '+item.name+' · '+pageStatusLabel(item);
+  card.setAttribute('aria-label',name);
+  card.title=item.error||name;
+  card.dataset.status=item.status;
 }
 async function selectPage(id){
   if(busy||!project?.pages.some(p=>p.id===id))return;
@@ -224,6 +238,8 @@ async function selectPage(id){
   resetPreview();pageId=id;selectedId=null;bindHistory();
   mode=page()?.render_revision>=0?'result':'original';
   previewAutoShow=!!(page()?.regions.length||page()?.retouch_strokes?.length);renderProject();
+  if(!$('pagesPanel').hidden)focusPage();
+  else $('viewport').focus({preventScroll:true});
 }
 function clearPageDrop(){
   for(const card of $('pages').querySelectorAll('.drop-before,.drop-after'))card.classList.remove('drop-before','drop-after');
@@ -240,24 +256,27 @@ function renderPageList(){
     const button=document.createElement('button');button.className=`page-card ${item.id===pageId?'selected':''}`;
     button.dataset.pageId=item.id;button.draggable=!busy;button.disabled=busy;
     button.setAttribute('aria-current',String(item.id===pageId));
-    button.title=item.error||'拖动调整顺序；Ctrl+↑ / Ctrl+↓ 上移或下移';
+    labelThumbnail(button,item,index);
     const img=document.createElement('img');img.src=asset(`${item.id}.png`);img.alt=item.name;img.draggable=false;
-    const label=document.createElement('span');label.textContent=`${index+1}. ${item.name} · ${pageStatusLabel(item)}`;
-    button.append(img,label);button.onclick=safeRun(()=>selectPage(item.id));
+    const label=document.createElement('span');label.textContent=index+1;
+    button.append(label,img);button.onclick=safeRun(()=>selectPage(item.id));
     button.onkeydown=event=>{
       if(['Delete','Backspace'].includes(event.key)&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
         event.preventDefault();event.stopPropagation();
         if(!event.repeat&&!event.isComposing)safeRun(()=>setPageDeleted(item.id,true))();
         return;
       }
-      if(!['ArrowUp','ArrowDown'].includes(event.key))return;
+      if(event.altKey||event.isComposing||!['ArrowUp','ArrowDown','Home','End'].includes(event.key))return;
       event.preventDefault();event.stopPropagation();
-      const direction=event.key==='ArrowUp'?-1:1;
-      safeRun(async()=>{
-        if(event.ctrlKey||event.metaKey){await movePageStep(item.id,direction);}
-        else if(project.pages[index+direction]){await selectPage(project.pages[index+direction].id);}
-        $('pages').querySelector(`[data-page-id="${event.ctrlKey||event.metaKey?item.id:pageId}"]`)?.focus();
-      })();
+      const at=event.key==='Home'?0:event.key==='End'?project.pages.length-1:index+(event.key==='ArrowUp'?-1:1);
+      const to=project.pages[at];
+      if(!to||to===item)return;
+      if(event.ctrlKey||event.metaKey){
+        safeRun(async()=>{
+          await reorderPages(PageOrder.move(project.pages.map(p=>p.id),item.id,to.id,at>index));
+          focusPage(item.id);
+        })();
+      }else safeRun(()=>selectPage(to.id))();
     };
     button.ondragstart=event=>{
       if(busy||pointer){event.preventDefault();return;}
@@ -305,36 +324,57 @@ async function reorderPages(ids,{record=true}={}){
 }
 async function movePageStep(id,direction){
   if(!project||busy)return;
-  return reorderPages(PageOrder.step(project.pages.map(p=>p.id),id,direction));
+  if(await reorderPages(PageOrder.step(project.pages.map(p=>p.id),id,direction)))focusPage(id);
 }
-async function setPageDeleted(id,deleted,{record=true}={}){
+function openChangedPage(saved,id){
+  resetPreview();project=saved;pageId=id;selectedId=null;selectedIds=[];
+  drawingTool=null;editingBox=false;bindHistory();
+  // Ordering snapshots contain the old page set. Keep text and structural history.
+  for(const h of pageHistories.values())for(const stack of [h.undo,h.redo]){
+    const keep=stack.filter(entry=>entry.type!=='page_order');stack.splice(0,stack.length,...keep);
+  }
+  mode=page()?.render_revision>=0?'result':'original';
+  previewAutoShow=!!(page()?.regions.length||page()?.retouch_strokes?.length);
+  showPanel('library','pagesPanel');
+  renderProject();$('saveState').textContent='已保存';
+  const option=$('projectSelect').selectedOptions?.[0];
+  if(option)option.textContent=project.name+' · '+project.pages.length+' 页';
+  if($('reviewDialog').open)renderReviewList();
+}
+async function insertPage(duplicate,id=pageId){
+  if(!project||busy||pointer||(duplicate&&!id))return;
+  const index=project.pages.findIndex(p=>p.id===id);
+  if(id&&index<0)return;
+  setBusy(true);
+  try{
+    await flush();
+    const saved=await api(duplicate?'/api/pages/duplicate':'/api/pages/blank',
+      {project_id:project.id,page_id:id,revision:project.revision});
+    const inserted=saved.pages[index+1];
+    openChangedPage(saved,inserted.id);
+    pushHistory(undo,{type:'page_delete',page_id:inserted.id,deleted:true,returnTo:id});
+    redo.length=0;
+  }finally{setBusy(false);focusPage();}
+}
+async function setPageDeleted(id,deleted,{record=true,returnTo}={}){
   if(busy||pointer||!project)return false;
   const index=project.pages.findIndex(p=>p.id===id);
   if(deleted&&index<0)return false;
   setBusy(true);
   try{
     await flush();
-    const saved=await api(`/api/pages/${deleted?'delete':'restore'}`,{project_id:project.id,page_id:id,revision:project.revision});
-    resetPreview();project=saved;
-    if(!deleted)pageId=id;
-    else if(pageId===id)pageId=project.pages[Math.min(index,project.pages.length-1)]?.id;
-    selectedId=null;selectedIds=[];drawingTool=null;editingBox=false;bindHistory();
-    // Ordering snapshots refer to the old set of pages; keep text/deletion history.
-    for(const h of pageHistories.values())for(const stack of [h.undo,h.redo]){
-      const keep=stack.filter(entry=>entry.type!=='page_order');stack.splice(0,stack.length,...keep);
-    }
+    const saved=await api('/api/pages/'+(deleted?'delete':'restore'),{project_id:project.id,page_id:id,revision:project.revision});
+    const adjacent=saved.pages[Math.min(index,saved.pages.length-1)]?.id;
+    const next=saved.pages.some(p=>p.id===returnTo)?returnTo:pageId===id?adjacent:pageId;
+    openChangedPage(saved,deleted?next:id);
     if(record){pushHistory(undo,{type:'page_delete',page_id:id,deleted:!deleted});redo.length=0;}
-    mode=page()?.render_revision>=0?'result':'original';
-    previewAutoShow=!!(page()?.regions.length||page()?.retouch_strokes?.length);
-    renderProject();$('saveState').textContent='已保存';
-    const option=$('projectSelect').selectedOptions?.[0];
-    if(option)option.textContent=`${project.name} · ${project.pages.length} 页`;
-    if($('reviewDialog').open)renderReviewList();
-    $('pages').querySelector(`[data-page-id="${pageId}"]`)?.focus();
     return true;
-  }finally{setBusy(false);}
+  }finally{setBusy(false);focusPage();}
 }
 $('deletePageBtn').onclick=safeRun(async()=>{if(await setPageDeleted(pageId,true))toast('已删除页面，可按 Ctrl+Z 撤销');});
+$('duplicatePageBtn').onclick=safeRun(()=>insertPage(true));
+$('previousPage').onclick=safeRun(()=>changePage(-1));
+$('nextPage').onclick=safeRun(()=>changePage(1));
 $('pageUpBtn').onclick=safeRun(()=>movePageStep(pageId,-1));
 $('pageDownBtn').onclick=safeRun(()=>movePageStep(pageId,1));
 function pageGapTarget(event){
@@ -360,11 +400,10 @@ function renderProject() {
   $('welcome').hidden = !!p; $('editor').hidden = !p;
   $('newBtn').hidden=!project;
   $('importBtn').hidden=!p;
-  $('pageTitle').textContent = p ? p.name : '未打开项目';
-  $('pageMeta').textContent = p ? `${p.width} × ${p.height} px · ${project.name}` : '';
   $('pageCount').textContent = project?.pages.length || 0;
   const allPages=project?.pages||[], processed=allPages.filter(pageIsProcessed).length;
-  $('batchSummary').textContent=allPages.length?`${processed} / ${allPages.length} 页已处理`:'';
+  $('pageTitle').title=p?p.name+' · '+p.width+' × '+p.height+' px':'';
+  $('analyzeAllBtn').title='批量识别 · '+processed+' / '+allPages.length+' 页已处理';
   renderPageList();
   if (p) {
     $('sourceImage').src = asset(`${p.id}.png`);
@@ -663,7 +702,7 @@ function showCanvasLayers() {
   $('peekBtn').classList.toggle('active',peeking);
   // Reserve the comparison button's width so view changes never resize the canvas.
   $('peekBtn').style.visibility=mode==='original'?'hidden':'visible';
-  $('peekBtn').textContent=peeking?'松开返回':'按住对比';
+  $('peekBtn').setAttribute('aria-pressed',String(peeking));
 }
 function peekOriginal(value) {
   if(!page()||pointer)return;
@@ -754,10 +793,23 @@ function drawOverlay() {
   }
 }
 
+const zoomLevels=[.1,.25,.5,.75,1,1.25,1.5,2,3,4,6,8];
+for(const factor of zoomLevels)$('zoom').add(new Option(Math.round(factor*100)+'%',String(factor)));
+function stepZoom(direction){
+  if(!page())return;
+  const current=$('sheet').getBoundingClientRect().width/page().width;
+  const target=direction>0?zoomLevels.find(v=>v>current+.001):zoomLevels.slice().reverse().find(v=>v<current-.001);
+  if(target){$('zoom').value=String(target);resize();}
+}
+$('zoomIn').onclick=()=>stepZoom(1);
+$('zoomOut').onclick=()=>stepZoom(-1);
 function resize() {
   const p=page();if(!p)return;
   const viewport=$('viewport'), zoom=$('zoom').value;
-  const scale=zoom==='fit'?Math.max(.05,Math.min((viewport.clientWidth-60)/p.width,(viewport.clientHeight-60)/p.height)):Number(zoom);
+  const pad=parseFloat(getComputedStyle(viewport).paddingLeft)*2;
+  const scale=zoom==='fit'?Math.max(.005,Math.min((viewport.clientWidth-pad)/p.width,(viewport.clientHeight-pad)/p.height)):Number(zoom);
+  $('zoomValue').textContent=Math.round(scale*100)+'%';
+  $('zoomOut').disabled=scale<=zoomLevels[0];$('zoomIn').disabled=scale>=zoomLevels.at(-1);
   $('sheet').style.width=`${p.width*scale}px`;$('sheet').style.height=`${p.height*scale}px`;drawOverlay();
 }
 function setMode(next) {
@@ -779,7 +831,7 @@ $('viewport').addEventListener('pointerdown',evt=>{
   else if(drawingTool)pointer={type:'draw',tool:drawingTool,sx:pos.x,sy:pos.y,ex:pos.x,ey:pos.y};
   else if(evt.target.dataset.id){
     const {handle,target,id}=evt.target.dataset;
-    if(!handle&&(evt.shiftKey||evt.ctrlKey||evt.metaKey)){select(id,true);document.activeElement?.blur();evt.preventDefault();return;}
+    if(!handle&&(evt.shiftKey||evt.ctrlKey||evt.metaKey)){select(id,true);focusCanvas();evt.preventDefault();return;}
     if(!selection().includes(id)||handle)select(id);
     const r=page().regions.find(r=>r.id===id);
     if(selection().length>1){
@@ -804,7 +856,7 @@ $('viewport').addEventListener('pointerdown',evt=>{
     setSelection(base);pointer={type:'marquee',sx:pos.x,sy:pos.y,ex:pos.x,ey:pos.y,base};
   }
   // Move keyboard focus out of the inspector so arrows/Delete act on the selection.
-  document.activeElement?.blur();
+  focusCanvas();
   if(pointer){pointer.pointerId=evt.pointerId;clearTimeout(previewTimer);previewVersion++;$('overlay').setPointerCapture(evt.pointerId);evt.preventDefault();}
 });
 function moveCanvasPointer(evt) {
@@ -1073,13 +1125,13 @@ async function undoRedo(reverse=false){
   const from=reverse?redo:undo,to=reverse?undo:redo;if(!from.length)return;
   if(from.at(-1).type==='page_delete'){
     const snapshot=from.at(-1);
-    if(!await setPageDeleted(snapshot.page_id,snapshot.deleted,{record:false}))return;
+    if(!await setPageDeleted(snapshot.page_id,snapshot.deleted,{record:false,returnTo:snapshot.returnTo}))return;
     from.pop();pushHistory(reverse?undo:redo,{...snapshot,deleted:!snapshot.deleted});setBusy(false);return;
   }
   if(from.at(-1).type==='page_order'){
     const current=project.pages.map(p=>p.id),snapshot=from.at(-1);
     await reorderPages(snapshot.page_ids,{record:false});
-    from.pop();pushHistory(to,{type:'page_order',page_ids:current});setBusy(false);return;
+    from.pop();pushHistory(to,{type:'page_order',page_ids:current});setBusy(false);focusPage();return;
   }
   if(!page())return;
   pushHistory(to,historySnapshot());const snapshot=from.pop();
@@ -1208,24 +1260,114 @@ document.addEventListener('keydown',e=>{
   if(!project)return;
   e.preventDefault();safeRun(()=>undoRedo(key==='y'||e.shiftKey))();
 });
-document.addEventListener('keydown',safeRun(async e=>{
-  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();await flush();toast('已保存到本机');return;}
-  if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();previewAutoShow=true;await updatePreview();return;}
-  if(document.activeElement.closest?.('dialog')||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))return;
-  if(e.key==='Escape'){peekOriginal(false);cancelCanvasPointer();drawingTool=null;editingBox=false;updateBoxButton();setSelection([]);}
-  if(e.target.closest?.('#pagesPanel'))return;
-  if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='j'&&selection().length>1){
-    e.preventDefault();$('batchAlignment').querySelector('[data-align="justify"]').click();return;
-  }
-  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();deleteSelection();return;}
-  const directions={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+$('shortcutsBtn').onclick=()=>$('shortcutsDialog').showModal();
+$('closeShortcuts').onclick=()=>$('shortcutsDialog').close();
+
+function changePage(step){
+  if(!page()||busy||pointer)return;
+  const next=project.pages[project.pages.indexOf(page())+step];
+  if(next)return selectPage(next.id);
+}
+function focusCanvas(){
+  $('viewport').focus({preventScroll:true});
+}
+function cycleRegion(direction){
+  const rows=page().regions;
+  if(!rows.length)return;
+  let index=rows.indexOf(region());
+  if(index<0&&direction<0)index=0;
+  const next=rows[(index+direction+rows.length)%rows.length];
+  setSelection([next.id]);focusCanvas();
+  $('regions').querySelector('.selected')?.scrollIntoView({block:'nearest'});
+}
+function editSelectedText(){
+  if(selection().length!==1||!region())return;
+  showPanel('inspector','textEditPanel');
+  $('textField').closest('details').open=true;
+  $('textField').focus();$('textField').select();
+}
+function duplicateSelection(){
+  const rows=selectedRegions().filter(r=>r.enabled&&!r.locked);
+  if(!rows.length)return;
+  if(rows.length+page().regions.length>500)throw new Error('每页最多 500 个文字区域。');
+  const offset=Math.max(4,Math.round(page().width/80));
+  // A copy adds new ink only. Never erase or cover the source a second time.
+  const copies=rows.map(r=>{
+    const copy=clone(r);
+    Object.assign(copy,{id:crypto.randomUUID().replaceAll('-','').slice(0,12),
+      x:Math.min(page().width*2,r.x+offset),y:Math.min(page().height*2,r.y+offset),
+      erase_mode:'none',score:null,fit_status:'edited',alternatives:[]});
+    delete copy.reviewed_signature;delete copy.alignment_adjustment;
+    return copy;
+  });
+  history();page().regions.push(...copies);markDirty();
+  setSelection(copies.map(r=>r.id));focusCanvas();
+}
+function moveSelection(direction,step){
   const moving=selectedRegions().filter(r=>r.enabled&&!r.locked);
-  if(directions[e.key]&&moving.length&&!busy&&mode!=='original'&&!peeking){
-    e.preventDefault();history();const d=directions[e.key],step=e.shiftKey?10:1;
-    for(const r of moving){r.fit_status='edited';r.score=null;r.alternatives=[];r.x=Math.max(-page().width,Math.min(page().width*2,r.x+d[0]*step));r.y=Math.max(-page().height,Math.min(page().height*2,r.y+d[1]*step));}
-    markDirty();renderInspector();drawOverlay();
+  if(!moving.length||mode==='original'||peeking)return;
+  history();
+  for(const r of moving){
+    r.fit_status='edited';r.score=null;r.alternatives=[];
+    r.x=Math.max(-page().width,Math.min(page().width*2,r.x+direction[0]*step));
+    r.y=Math.max(-page().height,Math.min(page().height*2,r.y+direction[1]*step));
+    transformLiveRegion(r);
   }
-}));
+  markDirty(true);renderInspector();drawOverlay();
+}
+// Resolve scope before preventing browser defaults. Native fields keep text
+// selection, deletion and cursor movement, even with a slide selected.
+function editorShortcut(e){
+  if(e.defaultPrevented||e.isComposing||e.target.closest('dialog,#textStyleMenu')||textStyleContext)return;
+  const key=e.key.toLowerCase(),command=e.ctrlKey||e.metaKey;
+  if(key==='escape'&&e.target===$('textField'))return focusCanvas;
+  if(key==='escape'&&pointer)return cancelCanvasPointer;
+  if(busy||pointer||draggedPageId)return;
+  if(command&&!e.altKey&&key==='s'){
+    if(e.shiftKey)return ()=>$('exportBtn').click();
+    return async()=>{if(project){await flush();toast('已保存到本机');}};
+  }
+  if(key==='f1')return ()=>$('shortcutsBtn').click();
+  if(command&&!e.altKey&&key==='enter')return ()=>$('previewBtn').click();
+  if(e.target.closest('input,textarea,select,[contenteditable]'))return;
+  if(command&&e.altKey&&key==='o')return ()=>{$('zoom').value='fit';resize();};
+  if(e.altKey||!project)return;
+  if(command&&!e.shiftKey&&key==='m')return ()=>insertPage(false);
+  if(!page())return;
+  const card=e.target.closest('.page-card');
+  if(command){
+    if(key==='d'){
+      if(card||e.shiftKey)return ()=>insertPage(true,card?.dataset.pageId||pageId);
+      if(selection().length)return duplicateSelection;
+    }
+    if(key==='a'&&!e.shiftKey)return ()=>{
+      $('boxesChk').checked=true;setSelection(page().regions.map(r=>r.id));focusCanvas();
+    };
+    if(key==='j'&&selection().length>1&&!e.shiftKey)return ()=>$('batchAlignment').querySelector('[data-align="justify"]').click();
+    if(['+','=','-'].includes(key))return ()=>stepZoom(key==='-'?-1:1);
+    return;
+  }
+  if(key==='pageup'||key==='pagedown')return ()=>changePage(key==='pageup'?-1:1);
+  if(key==='home'||key==='end')return ()=>selectPage(project.pages.at(key==='home'?0:-1).id);
+  if(e.target.closest('#pagesPanel'))return;
+  if(key==='escape')return ()=>{
+    peekOriginal(false);cancelCanvasPointer();drawingTool=null;editingBox=false;
+    updateBoxButton();setSelection([]);focusCanvas();
+  };
+  if(key==='f2'||(key==='enter'&&e.target===$('viewport')))return editSelectedText;
+  if(key==='tab'&&selectedId&&(e.target===$('viewport')||e.target===document.body)&&page().regions.length)
+    return ()=>cycleRegion(e.shiftKey?-1:1);
+  if((key==='delete'||key==='backspace')&&selection().length)return deleteSelection;
+  const direction={arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]}[key];
+  if(direction&&selection().length)return ()=>moveSelection(direction,e.shiftKey?10:1);
+}
+document.addEventListener('keydown',e=>{
+  const action=editorShortcut(e);
+  if(!action)return;
+  e.preventDefault();
+  if(e.repeat&&!/^(Arrow|Page|Tab|[+=-])/.test(e.key))return;
+  safeRun(action)();
+});
 window.addEventListener('beforeunload',e=>{if(dirty||saving){e.preventDefault();e.returnValue='';}});
 document.addEventListener('dragover',e=>{e.preventDefault();});
 document.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.files.length){newImport=false;safeRun(()=>upload([...e.dataTransfer.files]))();}});
@@ -1238,7 +1380,7 @@ safeRun(async()=>{
 // Review hints are computed from current regions, including older workspaces.
 function renderReviewSummary(){
   const items=RegionReview.collect(project);
-  $('reviewBtn').textContent=items.length?`集中复核 · ${items.length}`:'集中复核';
+  $('reviewLabel').textContent=items.length?`集中复核 · ${items.length}`:'集中复核';
   renderReviewActions();if(region())renderFitStatus(region());
   if($('reviewDialog').open)renderReviewList();
 }

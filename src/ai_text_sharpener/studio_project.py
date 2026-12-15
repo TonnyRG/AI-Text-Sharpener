@@ -8,10 +8,12 @@ import json
 import math
 import os
 import re
+import shutil
 import tempfile
 import time
 import uuid
 import zipfile
+from copy import deepcopy
 from html import escape
 from pathlib import Path
 
@@ -119,6 +121,35 @@ class StudioStore:
             project['pages'] = [pages[i] for i in page_ids]
             project['revision'] += 1
             self.save(project)
+        return project
+
+    def insert_page(self, project_id, page_id, revision, *, duplicate):
+        project = self.load(project_id, editable=True)
+        if revision != project['revision']:
+            raise RuntimeError('另一个窗口已修改项目，请刷新后继续。')
+        pages = project['pages']
+        index = next((i for i, p in enumerate(pages) if p['id'] == page_id), None)
+        if index is None and (pages or page_id is not None or duplicate):
+            raise ValueError('页面不存在。')
+        source = pages[index] if pages else None
+        if not duplicate:
+            size = (source['width'], source['height']) if source else (1600, 900)
+            return self.add_images(project, [('空白页', Image.new('RGB', size, 'white'))],
+                                   after_page_id=page_id)
+        # Notes reference the same immutable source slide. Edits and preview
+        # assets belong to a new page, independent of the original.
+        new = deepcopy(source)
+        new.update(id=uuid.uuid4().hex[:12], render_revision=-1)
+        folder = self.directory(project_id)
+        target = folder / (new['id'] + '.png')
+        pages.insert(index + 1, new)
+        project['revision'] += 1
+        try:
+            shutil.copyfile(folder / (page_id + '.png'), target)
+            self.save(project)
+        except Exception:
+            target.unlink(missing_ok=True)
+            raise
         return project
 
     def set_page_deleted(self, project_id, page_id, revision, *, deleted):

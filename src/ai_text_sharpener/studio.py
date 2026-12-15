@@ -607,6 +607,11 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_data({"ok": True})
             elif path == "/api/folders":
                 self.send_data(directory_contents(data.get("path") or default_export_directory(self.app.store.root)))
+            elif path in {'/api/pages/duplicate', '/api/pages/blank'}:
+                with self.app.lock:
+                    self.app.ensure_idle()
+                    self.send_data(self.app.store.insert_page(data['project_id'], data.get('page_id'),
+                        data.get('revision'), duplicate=path.endswith('/duplicate')))
             elif path in {'/api/pages/delete', '/api/pages/restore'}:
                 with self.app.lock:
                     self.app.ensure_idle()
