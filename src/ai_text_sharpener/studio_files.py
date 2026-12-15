@@ -2,6 +2,7 @@
 import errno
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -15,6 +16,10 @@ def default_export_directory(root):
             return str(Path(saved))
     except (OSError, ValueError, KeyError, TypeError):
         pass
+    return downloads_directory()
+
+
+def downloads_directory():
     try:
         selected = subprocess.run(["xdg-user-dir", "DOWNLOAD"], capture_output=True,
                                   text=True, timeout=2, check=True).stdout.strip()
@@ -23,6 +28,51 @@ def default_export_directory(root):
     except (OSError, subprocess.SubprocessError):
         pass
     return str(next((p for p in [Path.home()/"下载", Path.home()/"Downloads"] if p.is_dir()), Path.home()))
+
+
+def _desktop_volumes(*args):
+    # The Studio venv need not have GNOME's system Python bindings installed.
+    command = ["/usr/bin/python3", "-I", str(Path(__file__).with_name("desktop_volumes.py")), *args]
+    result = subprocess.run(command, check=True, capture_output=True, text=True,
+                            timeout=60 if args else 3)
+    return json.loads(result.stdout)
+
+
+def _mounted_paths():
+    try:
+        mounts = Path("/proc/self/mounts").read_text().splitlines()
+    except OSError:
+        return
+    for line in mounts:
+        target = line.split()[1]
+        if target.startswith(("/run/media/", "/media/", "/mnt/")) or target == "/mnt":
+            yield re.sub(r"\\([0-7]{3})", lambda m: chr(int(m[1], 8)), target)
+
+
+def folder_locations():
+    try:
+        volumes = _desktop_volumes()
+    except (OSError, subprocess.SubprocessError, ValueError):
+        volumes = []
+    known = {v["path"] for v in volumes}
+    for path in _mounted_paths():
+        if path not in known and os.access(path, os.R_OK | os.X_OK):
+            volumes.append({"name": Path(path).name, "path": path, "id": None})
+            known.add(path)
+    volumes.sort(key=lambda v: (not v["path"], v["name"].casefold()))
+    return {"home": str(Path.home()), "downloads": downloads_directory(), "volumes": volumes}
+
+
+def mount_folder_volume(volume_id):
+    if not isinstance(volume_id, str) or not volume_id or len(volume_id) > 256 or "\0" in volume_id:
+        raise ValueError("请选择有效磁盘。")
+    try:
+        result = _desktop_volumes(volume_id)
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        raise ValueError("无法挂载，请在系统文件管理器中打开该磁盘后刷新。") from exc
+    if "error" in result:
+        raise ValueError(result["error"])
+    return result
 
 
 def directory_contents(path):
@@ -38,6 +88,7 @@ def directory_contents(path):
             if not entry.name.startswith(".") and entry.is_dir():
                 folders.append(entry.name)
     return {"path": str(directory), "parent": str(directory.parent), "home": str(Path.home()),
+            "writable": os.access(directory, os.W_OK | os.X_OK),
             "folders": sorted(folders, key=str.casefold)}
 
 

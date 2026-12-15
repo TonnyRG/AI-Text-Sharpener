@@ -37,7 +37,8 @@ from .fidelity import crop_evidence, fit_region
 from .rich_text import has_styles
 from .formula import fit_formula, recognize_formula
 from .studio_project import StudioStore, compose_page, export_pages, image_inputs, render_page, validate_regions
-from .studio_files import default_export_directory, directory_contents, export_destination, save_export, remember_directory
+from .studio_files import (default_export_directory, directory_contents, export_destination,
+                           folder_locations, mount_folder_volume, save_export, remember_directory)
 from .typography import candidate_fonts, font_catalog, outline_layout, svg_document
 
 WEB = Path(__file__).parent / "web"
@@ -607,6 +608,10 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_data({"ok": True})
             elif path == "/api/folders":
                 self.send_data(directory_contents(data.get("path") or default_export_directory(self.app.store.root)))
+            elif path == "/api/folders/locations":
+                self.send_data(folder_locations())
+            elif path == "/api/folders/mount":
+                self.send_data(mount_folder_volume(data.get("id")))
             elif path in {'/api/pages/duplicate', '/api/pages/blank'}:
                 with self.app.lock:
                     self.app.ensure_idle()

@@ -1188,27 +1188,102 @@ $('jsonExport').onclick=()=>submitExport(true);
 for(const id of ['doneSaved','closeSaved'])$(id).onclick=()=>$('savedDialog').close();
 $('savedPath').onclick=()=>$('savedPath').select();
 
-async function loadFolders(path) {
+let locationsRequest=0;
+function highlightLocation(){
+  const path=folderState?.path;
+  let current;
+  for(const button of $('folderPlaces').querySelectorAll('[data-path]')){
+    button.removeAttribute('aria-current');
+    const target=button.dataset.path;
+    if(path===target||(path?.startsWith(target+'/')&&button.parentNode===$('folderVolumes'))){
+      if(!current||current.dataset.path.length<target.length)current=button;
+    }
+  }
+  current?.setAttribute('aria-current','location');
+}
+async function refreshVolumes(){
+  const request=++locationsRequest;
+  $('refreshVolumes').disabled=true;
+  try{
+    const places=await api('/api/folders/locations',{});
+    if(request!==locationsRequest)return;
+    $('folderHome').dataset.path=places.home;
+    $('folderDownloads').dataset.path=places.downloads;
+    $('folderRoot').dataset.path='/';
+    $('folderVolumes').replaceChildren();
+    for(const volume of places.volumes){
+      const button=document.createElement('button');
+      button.innerHTML='<svg class="ui-icon" aria-hidden="true"><use href="#i-drive"/></svg><span></span>';
+      button.querySelector('span').textContent=volume.name;
+      button.title=volume.path||('挂载 '+volume.name);
+      if(volume.path)button.dataset.path=volume.path;
+      else{
+        const mount=document.createElement('small');mount.textContent='挂载';button.append(mount);
+      }
+      button.onclick=()=>loadFolders(volume.path,volume);
+      $('folderVolumes').append(button);
+    }
+    highlightLocation();
+  }catch(e){
+    if(request===locationsRequest){$('folderError').textContent=e.message;$('folderError').hidden=false;}
+  }finally{if(request===locationsRequest)$('refreshVolumes').disabled=false;}
+}
+async function loadFolders(path,volume) {
   const request=++folderRequest;
-  for(const id of ['folderHome','folderUp','folderGo','chooseFolder'])$(id).disabled=true;
+  for(const id of ['folderUp','folderGo','chooseFolder'])$(id).disabled=true;
+  $('folderPath').value=path||'';
   $('folderList').replaceChildren();$('folderError').hidden=true;
   try{
+    if(volume&&!path){
+      $('folderPlaces').inert=true;
+      $('folderPath').disabled=true;
+      $('folderList').textContent='正在挂载 '+volume.name+'…';
+      const mounted=await api('/api/folders/mount',{id:volume.id});
+      if(request!==folderRequest)return false;
+      path=mounted.path;
+      refreshVolumes();
+    }
     const result=await api('/api/folders',{path});if(request!==folderRequest)return false;
     folderState=result;$('folderPath').value=result.path;
+    $('folderList').replaceChildren();$('folderList').scrollTop=0;
+    highlightLocation();
     for(const name of result.folders){
       const button=document.createElement('button');button.textContent=name;
       button.onclick=()=>loadFolders(result.path.replace(/\/$/,'')+'/'+name);$('folderList').append(button);
     }
     if(!result.folders.length){const empty=document.createElement('p');empty.className='workspace-empty';empty.textContent='无子文件夹';$('folderList').append(empty);}
+    if(result.writable===false){
+      $('folderError').textContent='此文件夹不可写，请选择其他文件夹。';$('folderError').hidden=false;
+      return false;
+    }
     $('chooseFolder').disabled=false;return true;
-  }catch(e){if(request===folderRequest){$('folderError').textContent=e.message;$('folderError').hidden=false;}return false;}
-  finally{if(request===folderRequest)for(const id of ['folderHome','folderUp','folderGo'])$(id).disabled=false;}
+  }catch(e){
+    if(request===folderRequest){
+      $('folderList').replaceChildren();$('folderError').textContent=e.message;$('folderError').hidden=false;
+      if(volume)refreshVolumes();
+    }
+    return false;
+  }finally{
+    if(request===folderRequest){
+      $('folderPlaces').inert=false;$('folderPath').disabled=false;$('folderGo').disabled=false;
+      $('folderUp').disabled=folderState?.path===folderState?.parent;
+    }
+  }
 }
-$('browseExportDir').onclick=()=>{$('folderDialog').showModal();loadFolders($('exportDirectory').value);};
+$('browseExportDir').onclick=()=>{
+  folderState=null;$('folderVolumes').replaceChildren();$('folderDialog').showModal();
+  refreshVolumes();loadFolders($('exportDirectory').value);
+};
+$('folderDialog').onclose=()=>{
+  folderRequest++;locationsRequest++;$('folderPlaces').inert=false;$('folderPath').disabled=false;
+};
+$('refreshVolumes').onclick=refreshVolumes;
 for(const id of ['closeFolder','cancelFolder'])$(id).onclick=()=>$('folderDialog').close();
 $('folderGo').onclick=()=>loadFolders($('folderPath').value);
 $('folderPath').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();loadFolders($('folderPath').value);}};
-$('folderHome').onclick=()=>loadFolders(folderState?.home||'~');
+$('folderHome').onclick=()=>loadFolders('~');
+$('folderDownloads').onclick=()=>loadFolders($('folderDownloads').dataset.path||'~');
+$('folderRoot').onclick=()=>loadFolders('/');
 $('folderUp').onclick=()=>loadFolders(folderState?.parent||'~');
 $('chooseFolder').onclick=async()=>{if(await loadFolders($('folderPath').value)){$('exportDirectory').value=folderState.path;$('folderDialog').close();}};
 

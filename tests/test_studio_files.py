@@ -57,7 +57,8 @@ def test_trash_restore_and_stale_save_cannot_resurrect(server):
 
 
 @pytest.mark.parametrize('path,data', [('/api/workspace/trash',{}),('/api/workspace/restore',{}),
-                                      ('/api/workspaces',{}),('/api/folders',{'path':'/'})])
+                                      ('/api/workspaces',{}),('/api/folders',{'path':'/'}),
+                                      ('/api/folders/locations',{}),('/api/folders/mount',{'id':'disk'})])
 def test_file_management_requires_session_token(server,path,data):
     with pytest.raises(urllib.error.HTTPError) as error:post(server,path,data,False)
     assert error.value.code==403
@@ -114,6 +115,64 @@ def test_directory_selection_and_protection(tmp_path):
     alias=tmp_path/'alias';alias.symlink_to(root,target_is_directory=True)
     for path in [root,alias,Path('relative')]:
         with pytest.raises(ValueError):export_destination({'directory':str(path),'filename':'x.pptx'},'pptx',root)
+
+
+def test_folder_locations_and_explicit_mount(server, tmp_path, monkeypatch):
+    from ai_text_sharpener import studio_files
+    calls = []
+    def volumes(*args):
+        calls.append(args)
+        if args:
+            return {'path': str(tmp_path)} if args == ('offline',) else {'error': '磁盘已断开'}
+        return [{'name': 'Data', 'id': 'offline', 'path': None},
+                {'name': 'Work', 'id': 'online', 'path': str(tmp_path)}]
+    monkeypatch.setattr(studio_files, '_desktop_volumes', volumes)
+    monkeypatch.setattr(studio_files, '_mounted_paths', lambda: [str(tmp_path)])
+    listing = post(server, '/api/folders/locations', {})
+    assert [v['name'] for v in listing['volumes']] == ['Work', 'Data']
+    assert calls == [()]
+    selected = post(server, '/api/folders/mount', {'id': 'offline'})
+    assert post(server, '/api/folders', selected)['writable']
+    assert calls == [(), ('offline',)]
+    with pytest.raises(urllib.error.HTTPError) as error:
+        post(server, '/api/folders/mount', {'id': 'gone'})
+    assert error.value.code == 400 and '磁盘已断开' in json.load(error.value)['error']
+
+
+def test_mounted_volume_fallback_without_gnome(tmp_path, monkeypatch):
+    from ai_text_sharpener import studio_files
+    mount = tmp_path/'移动 硬盘'
+    mount.mkdir()
+    def unavailable():
+        raise FileNotFoundError()
+    monkeypatch.setattr(studio_files, '_desktop_volumes', unavailable)
+    monkeypatch.setattr(studio_files, '_mounted_paths', lambda: [str(mount), str(tmp_path/'gone')])
+    assert studio_files.folder_locations()['volumes'] == [
+        {'name': mount.name, 'path': str(mount), 'id': None}]
+
+
+def test_desktop_mount_only_uses_recognized_volume_ids():
+    from unittest.mock import Mock
+    from ai_text_sharpener.desktop_volumes import local_volumes, open_volume
+    monitor, volume, glib = Mock(), Mock(), Mock()
+    monitor.get_volumes.return_value = [volume]
+    volume.get_identifier.return_value = 'device'
+    volume.get_uuid.return_value = 'test-id'
+    volume.get_name.return_value = 'Work'
+    volume.get_mount.return_value = None
+    assert list(local_volumes(monitor))[0][1]['path'] is None
+    assert 'error' in open_volume(monitor, '/dev/sda1', glib)
+    volume.mount.assert_not_called()
+    def finish(flags, operation, cancellable, callback):
+        mounted = Mock()
+        mounted.get_root.return_value.get_path.return_value = '/media/Work'
+        volume.get_mount.return_value = mounted
+        callback(volume, 'result')
+    volume.mount.side_effect = finish
+    assert open_volume(monitor, 'test-id', glib)['path'] == '/media/Work'
+    assert open_volume(monitor, 'test-id', glib)['path'] == '/media/Work'
+    volume.mount.assert_called_once()
+    volume.mount_finish.assert_called_once_with('result')
 
 
 def test_save_on_filesystem_without_hardlinks_and_cancel(tmp_path,monkeypatch):
