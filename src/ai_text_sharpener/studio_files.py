@@ -92,10 +92,10 @@ def directory_contents(path):
             "folders": sorted(folders, key=str.casefold)}
 
 
-def export_destination(data, extension, protected_root):
-    if not isinstance(data, dict) or not isinstance(data.get("directory"), str):
+def _export_directory(path, protected_root):
+    if not isinstance(path, str):
         raise ValueError("请选择保存文件夹。")
-    directory = Path(data["directory"]).expanduser()
+    directory = Path(path).expanduser()
     if not directory.is_absolute():
         raise ValueError("保存文件夹需要使用完整路径。")
     try:
@@ -106,6 +106,30 @@ def export_destination(data, extension, protected_root):
         raise ValueError("保存位置不是文件夹。")
     if directory.is_relative_to(protected_root.resolve()):
         raise ValueError("请选择工作区数据目录以外的文件夹。")
+    return directory
+
+
+def create_export_folder(path, name, protected_root):
+    parent = _export_directory(path, protected_root)
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("请输入文件夹名称。")
+    name = name.strip()
+    if name in {".", ".."} or any(c in name for c in "/\\\x00\r\n"):
+        raise ValueError("请输入单个文件夹名称，不能包含路径分隔符。")
+    directory = parent / name
+    try:
+        directory.mkdir()
+    except FileExistsError as exc:
+        raise ValueError("已存在同名文件或文件夹，请换个名称。") from exc
+    except OSError as exc:
+        if exc.errno == errno.ENAMETOOLONG:
+            raise ValueError("文件夹名称过长，请缩短后重试。") from exc
+        raise
+    return directory
+
+
+def export_destination(data, extension, protected_root):
+    directory = _export_directory(data.get("directory") if isinstance(data, dict) else None, protected_root)
     name = data.get("filename", "")
     if (not isinstance(name, str) or not name.strip() or name in {".", ".."}
             or any(c in name for c in '/\\\x00\r\n') or len(name.encode()) > 200):

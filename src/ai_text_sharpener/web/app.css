@@ -133,8 +133,15 @@ button:focus-visible,summary:focus-visible{outline:2px solid #438d70;outline-off
 #folderPlaces #refreshVolumes{width:auto;padding:5px}
 #folderPlaces .ui-icon{flex:none;width:16px;height:16px}
 #folderError{overflow-wrap:anywhere}
+#newFolder{margin-right:auto;display:flex;align-items:center;gap:6px}
+#newFolderName{flex:1;min-width:0}
+#folderDialog .dialog-actions button{white-space:nowrap}
 @media(max-width:560px){
   #folderDialog{padding:14px;width:calc(100% - 16px)}
+  #folderDialog .dialog-actions{gap:6px}
+  #folderDialog .dialog-actions button{min-width:0;padding:8px 7px;font-size:13px}
+  #newFolder{gap:4px}
+  #newFolder .ui-icon{width:15px}
   .folder-browser{grid-template-columns:1fr;grid-template-rows:auto minmax(140px,1fr);height:clamp(310px,54vh,460px)}
   #folderPlaces{display:grid;grid-template-columns:repeat(3,1fr);padding:4px;border:0;border-bottom:1px solid var(--line);max-height:168px}
   #folderPlaces button{padding:6px;font-size:12px;justify-content:center}

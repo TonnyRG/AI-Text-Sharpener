@@ -10,7 +10,7 @@ import pytest
 from PIL import Image
 
 from ai_text_sharpener.studio import create_server
-from ai_text_sharpener.studio_files import directory_contents, export_destination, save_export
+from ai_text_sharpener.studio_files import create_export_folder, directory_contents, export_destination, save_export
 
 
 @pytest.fixture
@@ -58,6 +58,7 @@ def test_trash_restore_and_stale_save_cannot_resurrect(server):
 
 @pytest.mark.parametrize('path,data', [('/api/workspace/trash',{}),('/api/workspace/restore',{}),
                                       ('/api/workspaces',{}),('/api/folders',{'path':'/'}),
+                                      ('/api/folders/create',{'path':'/','name':'test'}),
                                       ('/api/folders/locations',{}),('/api/folders/mount',{'id':'disk'})])
 def test_file_management_requires_session_token(server,path,data):
     with pytest.raises(urllib.error.HTTPError) as error:post(server,path,data,False)
@@ -115,6 +116,35 @@ def test_directory_selection_and_protection(tmp_path):
     alias=tmp_path/'alias';alias.symlink_to(root,target_is_directory=True)
     for path in [root,alias,Path('relative')]:
         with pytest.raises(ValueError):export_destination({'directory':str(path),'filename':'x.pptx'},'pptx',root)
+
+
+def test_create_export_folder_and_reject_duplicates(server, tmp_path):
+    request = {'path': str(tmp_path), 'name': '汇报 第 2 版'}
+    result = post(server, '/api/folders/create', request)
+    created = tmp_path/request['name']
+    assert result == {'path': str(created)} and created.is_dir()
+    assert post(server, '/api/folders', result)['folders'] == []
+    child = created/'保留.txt'
+    child.write_text('original')
+    for data in [request, {**result, 'name': child.name}]:
+        with pytest.raises(urllib.error.HTTPError) as error:
+            post(server, '/api/folders/create', data)
+        assert error.value.code == 400 and '同名' in json.load(error.value)['error']
+    assert child.read_text() == 'original'
+
+
+def test_create_export_folder_stays_in_chosen_parent(tmp_path):
+    root = tmp_path/'data'
+    root.mkdir()
+    alias = tmp_path/'alias'
+    alias.symlink_to(root, target_is_directory=True)
+    for parent in [root, alias, 'relative', tmp_path/'missing', None]:
+        with pytest.raises(ValueError):
+            create_export_folder(str(parent) if parent else None, 'new', root)
+    for name in [None, '', '  ', '.', '..', '../escape', 'a/b', 'a\\b', str(root/'new'), 'x\0y']:
+        with pytest.raises(ValueError):
+            create_export_folder(str(tmp_path), name, root)
+    assert not list(root.iterdir()) and not (tmp_path/'missing').exists()
 
 
 def test_folder_locations_and_explicit_mount(server, tmp_path, monkeypatch):
