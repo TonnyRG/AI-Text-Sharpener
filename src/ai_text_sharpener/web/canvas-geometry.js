@@ -10,6 +10,11 @@ const CanvasGeometry = {
       .filter(r=>!r.rotation&&r.kind!=='formula'&&r.text?.trim())
       .sort((a,b)=>a.y-b.y);
   },
+  baselineTargets(regions){
+    return CanvasGeometry.alignmentTargets(regions)
+      .filter(r=>!r.rotation&&r.kind!=='formula'&&r.text?.trim()&&Number.isFinite(r.baseline))
+      .sort((a,b)=>a.x-b.x);
+  },
   justifySelection(regions){
     const lines=CanvasGeometry.paragraphLines(regions);
     if(lines.length<2)return [];
@@ -30,6 +35,17 @@ const CanvasGeometry = {
   },
   alignSelection(regions,mode){
     if(mode==='justify')return CanvasGeometry.justifySelection(regions);
+    if(mode==='baseline'){
+      const items=CanvasGeometry.baselineTargets(regions);
+      if(items.length<2)return [];
+      const line=items[0].y+items[0].baseline;
+      return items.slice(1).flatMap((r,i)=>{
+        if(r.x<items[i].x+items[i].ink_width-.01)
+          throw new Error('请选择同一行、左右分开的文字框。');
+        const y=line-r.baseline;
+        return Math.abs(y-r.y)<.001?[]:[{id:r.id,y}];
+      });
+    }
     const rules={left:['x',0],centerX:['x',.5],right:['x',1],top:['y',0],centerY:['y',.5],bottom:['y',1],distributeX:['x',null],distributeY:['y',null]};
     if(!rules[mode])throw new Error('不支持的对齐方式。');
     const items=CanvasGeometry.alignmentTargets(regions).map(r=>({r,b:CanvasGeometry.bounds(r)}));
@@ -78,7 +94,8 @@ const CanvasGeometry = {
   bounds(r){
     const w=r.ink_width||0,h=r.ink_height||0,a=(r.rotation||0)*Math.PI/180;
     const width=Math.abs(w*Math.cos(a))+Math.abs(h*Math.sin(a)),height=Math.abs(w*Math.sin(a))+Math.abs(h*Math.cos(a));
-    return {...r,x:r.x+(w-width)/2,y:r.y+(h-height)/2,ink_width:width,ink_height:height,rotation:0};
+    return {...r,x:r.x+(w-width)/2,y:r.y+(h-height)/2,ink_width:width,ink_height:height,rotation:0,
+      ...(r.rotation?{baseline:undefined}:{})};
   },
   rotationAt(start,from,to,snap=false){
     return CanvasGeometry.snapRotation(start,from,to,{enabled:false,step:snap}).rotation;
@@ -126,7 +143,18 @@ const CanvasGeometry = {
       };
       consider(extent/2,size/2,null);
       consider(0,0,null);consider(extent,size,null);
-      for(const other of others){
+      // The ink edge of a distant column should not override an adjacent
+      // label's baseline. Page guides retain their normal priority.
+      if(!horizontal&&Number.isFinite(start.baseline)){
+        for(const other of others){
+          if(!Number.isFinite(other.baseline))continue;
+          const gap=Math.max(other.x-result.x-start.ink_width,result.x-other.x-other.ink_width);
+          const em=Math.min(start.font_size,other.font_size);
+          const line=other.y+other.baseline;
+          if(gap>=0&&gap<=3*em&&Math.abs(line-y-start.baseline)<=em*.2)consider(line,start.baseline,other);
+        }
+      }
+      if(!best?.target)for(const other of others){
         consider(other[axis]+other[length]/2,size/2,other);
         for(const edge of [0,other[length]])for(const offset of [0,size])consider(other[axis]+edge,offset,other);
       }

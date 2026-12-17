@@ -163,6 +163,10 @@ def test_preview_renders_unsaved_edits_without_mutating_project(tmp_path, fonts)
         changed=deepcopy(page);changed['regions'][0].update(text='Added text 123',x=135,y=60,bbox=[25,20,300,75])
         result=preview(changed['regions'])
         assert result['svg']==compose_page(directory,changed)
+        group = etree.fromstring(result['svg'].encode()).xpath('//*[@data-region-id="text-1"]')[0]
+        expected = outline_layout(region['font_id'], 'Added text 123', region['font_size'], region['letter_spacing'])
+        assert float(group.get('data-baseline')) == pytest.approx(expected['baseline'], abs=1e-5)
+        assert 'baseline' not in changed['regions'][0]
         assert 'translate(135 60)' in result['svg']
         assert result['regions'][0]['ink_width']>0
         assert (directory/'project.json').read_bytes()==before

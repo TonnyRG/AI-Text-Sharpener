@@ -324,6 +324,7 @@ body:has(#welcome:not([hidden])) .batchbar{display:none}
 #multiSelection .batch-preserve{margin:0}
 #multiSelection .batch-rotation{padding-top:10px}
 .alignment-grid button{font-size:12px}
+.alignment-grid [data-align="baseline"]{grid-column:1/-1}
 #deleteSelected{margin-top:14px}
 #shortcutsDialog{max-width:720px}
 .shortcut-list{display:grid;grid-template-columns:1fr 1fr;gap:0 32px}

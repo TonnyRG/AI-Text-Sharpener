@@ -456,6 +456,17 @@ function batchFontOptions(){
 function referenceStyleFields(){
   return [...$('referenceStyleOptions').querySelectorAll('input:checked')].map(input=>input.value);
 }
+function withTextBaseline(r){
+  const layer=liveLayers.get(r.id);
+  const baseline=layer&&Number.isFinite(layer.baseline)&&!r.rotation&&TextStyles.hasProse(r)
+    ?layer.baseline*r.ink_height/layer.height:undefined;
+  return {...r,baseline};
+}
+function alignmentRegions(regions,action){
+  if(action==='baseline')return CanvasGeometry.baselineTargets(regions.map(withTextBaseline));
+  if(action==='justify')return CanvasGeometry.paragraphLines(regions.filter(TextStyles.hasProse));
+  return CanvasGeometry.alignmentTargets(regions);
+}
 function updateBatchAvailability(){
   const regions=selectedRegions();
   $('selectSimilarStyleBtn').disabled=busy||!BatchStyle.referenceable(region());
@@ -470,15 +481,16 @@ function updateBatchAvailability(){
   $('preserveSelectedBtn').disabled=busy||!count;
   $('preserveSelectedBtn').textContent=count?`保留选中原图 · ${count}`:'保留选中原图';
   $('preserveSelectedBtn').title=regions.some(r=>r.locked)?'锁定区域不参与修改':'';
-  const alignable=CanvasGeometry.alignmentTargets(regions);
   for(const id of ['batchRotationField','applyBatchRotationBtn'])
     $(id).disabled=busy||selection().length<2||!BatchStyle.targets(regions,'rotation').length;
   for(const button of $('batchAlignment').querySelectorAll('button')){
-    const justify=button.dataset.align==='justify';
-    const targets=justify?CanvasGeometry.paragraphLines(regions.filter(TextStyles.hasProse)):alignable;
+    const action=button.dataset.align;
+    const targets=alignmentRegions(regions,action);
     button.disabled=busy||mode==='original'||targets.length<(button.dataset.align.startsWith('distribute')?3:2)||
       targets.some(r=>!liveLayers.has(r.id));
-    button.title=mode==='original'?'请切换到重绘视图':justify?'选择同一段的多行水平文字，末行左对齐 Ctrl+J':'按所选区域对齐，跳过锁定及保留原图区域';
+    button.title=mode==='original'?'请切换到重绘视图':
+      action==='baseline'?'以最左侧文字为准，对齐同一行水平文字的基线':
+      action==='justify'?'选择同一段的多行水平文字，末行左对齐 Ctrl+J':'按所选区域对齐，跳过锁定及保留原图区域';
   }
   for(const [id,key] of [...batchFields,['batchFontField','font_id'],['batchFontSearch','font_id'],['batchColorField','color'],['batchColorText','color']])
     $(id).disabled=busy||!BatchStyle.targets(regions,key).length;
@@ -564,7 +576,7 @@ $('batchRotationField').onkeydown=e=>{
 };
 for(const button of $('batchAlignment').querySelectorAll('button'))button.onclick=safeRun(()=>{
   if(busy||mode==='original')return;
-  const targets=button.dataset.align==='justify'?selectedRegions().filter(TextStyles.hasProse):selectedRegions();
+  const targets=alignmentRegions(selectedRegions(),button.dataset.align);
   const changes=CanvasGeometry.alignSelection(targets,button.dataset.align);
   if(!changes.length)return;
   const reflow=changes.some(patch=>'justify_width' in patch);
@@ -686,7 +698,7 @@ function installLiveResult(svg) {
   $('liveResult').replaceChildren(imported);liveLayers.clear();
   for(const node of imported.querySelectorAll('[data-region-id]')){
     const r=page().regions.find(r=>r.id===node.dataset.regionId);
-    if(r)liveLayers.set(r.id,{node,width:r.ink_width,height:r.ink_height});
+    if(r)liveLayers.set(r.id,{node,width:r.ink_width,height:r.ink_height,baseline:Number(node.dataset.baseline)});
   }
 }
 function transformLiveRegion(r) {
@@ -847,8 +859,8 @@ $('viewport').addEventListener('pointerdown',evt=>{
       if(!liveLayers.has(r.id)){
         updatePreview().catch(e=>toast(e.message,true));toast('正在准备文字预览，请稍后拖动。');return;
       }
-      pointer={type:handle==='rotate'?'text-rotate':handle?'text-resize':'move',handle,sx:pos.x,sy:pos.y,x:r.x,y:r.y,start:clone(r),moved:false,
-        targets:page().regions.filter(other=>liveLayers.has(other.id)).map(other=>({...other})),guides:[]};
+      pointer={type:handle==='rotate'?'text-rotate':handle?'text-resize':'move',handle,sx:pos.x,sy:pos.y,x:r.x,y:r.y,start:handle?clone(r):withTextBaseline(r),moved:false,
+        targets:page().regions.filter(other=>liveLayers.has(other.id)).map(withTextBaseline),guides:[]};
     }
   }
   else {

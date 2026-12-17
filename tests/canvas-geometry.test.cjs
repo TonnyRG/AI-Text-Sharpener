@@ -4,6 +4,35 @@ const CanvasGeometry=require('../src/ai_text_sharpener/web/canvas-geometry.js');
 const {resizeText,snapMove}=require('../src/ai_text_sharpener/web/canvas-geometry.js');
 const start={x:80,y:50,ink_width:200,ink_height:40,font_size:40,letter_spacing:2,stroke_width:1};
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} != ${b}`);
+const inlinePair=()=>[
+  {...start,id:'label',text:'图1B',enabled:true,x:100,y:100,ink_width:184.56,ink_height:71.18,font_size:79,baseline:64.069},
+  {...start,id:'value',text:'约 15.5 ppm',enabled:true,x:366,y:100,ink_width:513.69,ink_height:84.14,font_size:79,baseline:67.15}
+];
+test('baseline aligns horizontal text by the leftmost label without changing glyphs or erase bounds',()=>{
+  const [left,right]=inlinePair(),copy=structuredClone(right);
+  const skip=[{locked:true},{enabled:false},{kind:'formula'},{rotation:90},{baseline:undefined}]
+    .map((props,i)=>({...left,x:0,id:'ignored'+i,...props}));
+  const changes=CanvasGeometry.alignSelection([right,...skip,left],'baseline');
+  assert.equal(changes.length,1);
+  assert.deepEqual(Object.keys(changes[0]).sort(),['id','y']);
+  assert.equal(changes[0].id,right.id);
+  close(changes[0].y,96.919);
+  assert.deepEqual(right,copy);
+  assert.deepEqual(CanvasGeometry.alignSelection([left,{...right,...changes[0]}],'baseline'),[]);
+  assert.throws(()=>CanvasGeometry.alignSelection([left,{...right,x:100,y:210}],'baseline'),/同一行/);
+});
+test('nearby horizontal text snaps to a common baseline instead of matching the ink top',()=>{
+  const [left,right]=inlinePair(),page={width:1100,height:650};
+  const rotated={...left,id:'vertical',x:950,y:350,rotation:90};
+  const distant={...left,id:'other-column',x:-400};
+  const result=snapMove(right,right.x,right.y,page,{regions:[distant,left,rotated]});
+  close(result.y,96.919);
+  close(result.guides.find(g=>g.axis==='y').position,left.y+left.baseline);
+  for(const options of [{enabled:false},{scale:3},{regions:[{...left,baseline:undefined}]}]){
+    close(snapMove(right,right.x,right.y,page,{regions:[left],...options}).y,right.y);
+  }
+  close(snapMove(right,560,right.y,page,{regions:[left]}).y,right.y);
+});
 test('justify uses visual line order, keeps the final line natural, and skips ineligible regions',()=>{
   const row={...start,text:'a line',enabled:true};
   const lines=[{...row,id:'last',y:150,x:90,justify_width:210},{...row,id:'first',x:70},

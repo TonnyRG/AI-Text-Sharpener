@@ -430,7 +430,10 @@ def compose_page(directory: Path, page: dict):
         region["ink_height"] = round(layout["height"], 2)
         rotation = region.get("rotation",0)
         turn = f' rotate({rotation} {layout["width"]/2} {layout["height"]/2})' if rotation else ''
-        body.append(f'<g data-region-id="{escape(region["id"], quote=True)}" transform="translate({region["x"]} {region["y"]}){turn}" fill="{region["color"]}" color="{region["color"]}">{layout["body"]}</g>')
+        # Ink boxes omit the font's line metrics. Expose the shaped baseline to
+        # the canvas without persisting derived data in the editable region.
+        baseline = '' if region.get("kind") == "formula" else f' data-baseline="{layout["baseline"]:.5f}"'
+        body.append(f'<g data-region-id="{escape(region["id"], quote=True)}"{baseline} transform="translate({region["x"]} {region["y"]}){turn}" fill="{region["color"]}" color="{region["color"]}">{layout["body"]}</g>')
 
     for region in enabled:
         if region["id"] not in cover_ids:
