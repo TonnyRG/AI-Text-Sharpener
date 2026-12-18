@@ -10,7 +10,7 @@ function harness(){
  const elements=new Map(),calls=[];
  const ctx=vm.createContext({PageOrder,URLSearchParams,Set,Map,console,
   $:id=>{if(!elements.has(id))elements.set(id,{value:'',hidden:false,open:false,removeAttribute(){},querySelector(){return null;}});return elements.get(id);},
-  calls,token:'test',busy:false,pointer:null,dirty:false,previewRunning:false,newImport:false,previewAutoShow:false,
+  calls,token:'test',busy:false,pointer:null,dirty:false,previewRunning:false,previewAutoShow:false,
   pageId:'b',selectedId:'r',selectedIds:['r'],undo:[],redo:[],editGroup:null,historyProjectId:'p',drawingTool:null,editingBox:false,
   project:{id:'p',revision:1,pages:['a','b','c'].map(id=>({id,regions:[{id:'r',text:id}],retouch_strokes:[],render_revision:1}))},
   clone:x=>JSON.parse(JSON.stringify(x)),
@@ -35,7 +35,7 @@ function harness(){
   extract('function bindHistory()', 'function historySnapshot()')+
   extract('function focusPage(', 'function labelThumbnail(')+
   extract('function openChangedPage(', "$('deletePageBtn').onclick")+
-  extract('async function upload(files)',"$('fileInput').onchange")+
+  extract('async function upload(files,', "$('welcomeImport').onclick")+
   extract('async function undoRedo(',"$('undoBtn').onclick"),ctx);
  ctx.pageHistories.set('b',{undo:ctx.undo,redo:ctx.redo});
  return {ctx,calls,run:code=>vm.runInContext(code,ctx),json:code=>JSON.parse(vm.runInContext('JSON.stringify('+code+')',ctx))};
@@ -149,6 +149,20 @@ test('multi-file import chains insertion anchors, selects first inserted page, a
  assert.equal(h.ctx.pageId,'x');assert.equal(h.ctx.busy,false);
  assert.equal(h.ctx.pageHistories.get('b').undo.length,1);
  assert.ok(h.calls.some(c=>Array.isArray(c)&&c[0]==='load'&&c[2]==='x'));
+});
+
+test('thumbnail insertion uses the clicked page even when a different slide is selected',async()=>{
+ const h=harness(),anchors=[];
+ let ids=['a','b','c'];
+ h.ctx.fetch=async(url,options)=>{
+  const anchor=new URL(url,'http://localhost').searchParams.get('after_page');
+  anchors.push(anchor);ids.splice(ids.indexOf(anchor)+1,0,options.body.name);
+  return {ok:true,json:async()=>({id:'p',revision:anchors.length+1,pages:ids.map(id=>({id,regions:[]}))})};
+ };
+ await h.run("upload([{name:'x'},{name:'y'}],{afterPage:'a'})");
+ assert.deepEqual(anchors,['a','x']);
+ assert.deepEqual(ids,['a','x','y','b','c']);
+ assert.equal(h.ctx.pageId,'x');
 });
 
 test('partial import failure still opens successfully inserted pages',async()=>{

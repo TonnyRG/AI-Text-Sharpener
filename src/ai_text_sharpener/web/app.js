@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 let token = '', fonts = [], project = null, pageId = null, selectedId = null;
 let mode = 'original', dirty = false, busy = false, mutation = 0, saving = null;
-let saveTimer, toastTimer, newImport = false, drawingTool = null, pointer = null;
+let saveTimer, toastTimer, drawingTool = null, pointer = null;
 let undo = [], redo = [], selectedIds = [];
 let styleReferenceId = null;
 const selection = () => [...new Set([selectedId,...selectedIds])].filter(Boolean);
@@ -85,7 +85,7 @@ function safeRun(fn) { return (...args) => Promise.resolve().then(() => fn(...ar
 function setBusy(value) {
   if(value&&drawingTool){cancelCanvasPointer();drawingTool=null;updateCanvasTools();}
   busy = value; document.body.classList.toggle('busy', value);
-  for (const id of ['colorsBtn','reviewBtn','analyzeBtn','analyzeAllBtn','exportBtn','previewBtn','peekBtn','drawBtn','areaScanBtn','formulaBoxBtn','brushBtn','importBtn','newBtn','manageWorkspacesBtn','projectSelect','demoBtn','fitBtn','fitFontBtn','confirmExport','jsonExport']) {
+  for (const id of ['colorsBtn','reviewBtn','analyzeBtn','analyzeAllBtn','exportBtn','previewBtn','peekBtn','drawBtn','areaScanBtn','formulaBoxBtn','brushBtn','welcomeImport','manageWorkspacesBtn','projectSelect','demoBtn','fitBtn','fitFontBtn','confirmExport','jsonExport']) {
     $(id).disabled = value || (['colorsBtn','reviewBtn','analyzeBtn','analyzeAllBtn','exportBtn','previewBtn','peekBtn','drawBtn','areaScanBtn','formulaBoxBtn','brushBtn'].includes(id) && !page());
   }
   for(const button of $('workspaceList').querySelectorAll('button'))button.disabled=value;
@@ -93,6 +93,7 @@ function setBusy(value) {
   $('undoBtn').disabled = value || !undo.length; $('redoBtn').disabled = value || !redo.length;
   updatePageOrderControls();
   for(const card of $('pages').querySelectorAll('.page-card')){card.disabled=value;card.draggable=!value;}
+  for(const add of $('pages').querySelectorAll('.page-insert'))add.disabled=value;
   $('recognizeTextBtn').disabled=value||!canRescanText(region());
   $('selectBtn').disabled=value||!page();$('deleteSelected').disabled=value||!selectedRegions().some(r=>!r.locked);updateBatchAvailability();
 }
@@ -190,6 +191,7 @@ async function refreshProjects() {
   if(!$('exportDirectory').value)$('exportDirectory').value=boot.export_directory||'';
   $('dataPath').textContent = `项目保存位置：${boot.data_dir}`;
   $('projectSelect').replaceChildren(new Option('选择项目', ''));
+  $('projectSelect').add(new Option('＋ 新建项目…','new'));
   for (const p of boot.projects) $('projectSelect').add(new Option(`${p.name} · ${p.pages} 页`, p.id));
   if (project) $('projectSelect').value = project.id;
   return boot;
@@ -298,7 +300,13 @@ function renderPageList(){
       draggedPageId=null;clearPageDrop();
       safeRun(()=>reorderPages(PageOrder.move(project.pages.map(p=>p.id),source,item.id,after)))();
     };
-    $('pages').append(button);
+    const row=document.createElement('div');row.className='page-entry';
+    const add=document.createElement('button');add.className='page-insert';add.disabled=busy;
+    add.title=`在第 ${index+1} 页后插入图片或 PPTX`;
+    add.setAttribute('aria-label',add.title);
+    add.innerHTML='<svg class="ui-icon" aria-hidden="true"><use href="#i-plus"/></svg>';
+    add.onclick=()=>pickFiles({afterPage:item.id});
+    row.append(button,add);$('pages').append(row);
   }
   $('pages').scrollTop=scroll;updatePageOrderControls();
 }
@@ -398,8 +406,6 @@ $('pages').ondrop=event=>{
 function renderProject() {
   const p = page();
   $('welcome').hidden = !!p; $('editor').hidden = !p;
-  $('newBtn').hidden=!project;
-  $('importBtn').hidden=!p;
   $('pageCount').textContent = project?.pages.length || 0;
   const allPages=project?.pages||[], processed=allPages.filter(pageIsProcessed).length;
   $('pageTitle').title=p?p.name+' · '+p.width+' × '+p.height+' px':'';
@@ -1070,10 +1076,16 @@ async function watchJob(id, before=null) {
   }
 }
 function download(url){const a=document.createElement('a');a.href=url;a.download='';document.body.append(a);a.click();a.remove();}
-async function upload(files){
+function pickFiles(options={}){
+  if(busy||pointer)return;
+  const input=$('fileInput');
+  input.onchange=safeRun(()=>upload([...input.files],options));
+  input.click();
+}
+async function upload(files,{afterPage=pageId,newProject=false}={}){
   if(!files.length||busy)return;
-  let pid=newImport?null:project?.id,anchor=pid?pageId:null,firstNew=null,imported=false;
-  newImport=false;setBusy(true);
+  let pid=newProject?null:project?.id,anchor=pid?afterPage:null,firstNew=null,imported=false;
+  setBusy(true);
   $('jobBar').hidden=false;$('cancelBtn').hidden=true;$('progress').removeAttribute('value');
   try{
     await flush();
@@ -1095,14 +1107,23 @@ async function upload(files){
     toast('导入完成');
   }finally{
     try{if(imported){await refreshProjects();await loadProject(pid,firstNew);showPanel('library','pagesPanel');}}
-    finally{$('jobBar').hidden=true;$('cancelBtn').hidden=false;$('progress').value=0;setBusy(false);$('fileInput').value='';}
+    finally{
+      $('jobBar').hidden=true;$('cancelBtn').hidden=false;$('progress').value=0;setBusy(false);$('fileInput').value='';
+      if(imported&&pageId===firstNew)focusPage();
+    }
   }
 }
-$('fileInput').onchange=safeRun(()=>upload([...$('fileInput').files]));
-for(const id of ['importBtn','welcomeImport'])$(id).onclick=()=>{newImport=false;$('fileInput').click();};
-$('newBtn').onclick=()=>{newImport=true;$('fileInput').click();};
+$('welcomeImport').onclick=()=>pickFiles();
 $('demoBtn').onclick=safeRun(async()=>{if(busy)return;await flush();setBusy(true);try{project=await api('/api/demo',{});await refreshProjects();await loadProject(project.id);toast('示例已加载');}finally{setBusy(false);}});
-$('projectSelect').onchange=safeRun(async()=>{const id=$('projectSelect').value;if(!id||busy)return;await flush();if(busy)return;await loadProject(id);});
+$('projectSelect').onchange=safeRun(async()=>{
+  const id=$('projectSelect').value;
+  if(!id||id==='new'){
+    $('projectSelect').value=project?.id||'';
+    if(id==='new')pickFiles({newProject:true});
+    return;
+  }
+  if(busy)return;await flush();if(!busy)await loadProject(id);
+});
 $('analyzeBtn').onclick=safeRun(async()=>{const reset=!!page()?.regions.length;if(reset&&!confirm('重新识别将替换本页现有文字区域和手动修改。是否继续？'))return;await runJob('analyze',{reset});});
 $('analyzeAllBtn').onclick=()=>{
   if(busy||!project)return;
@@ -1499,7 +1520,12 @@ document.addEventListener('keydown',e=>{
 });
 window.addEventListener('beforeunload',e=>{if(dirty||saving){e.preventDefault();e.returnValue='';}});
 document.addEventListener('dragover',e=>{e.preventDefault();});
-document.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.files.length){newImport=false;safeRun(()=>upload([...e.dataTransfer.files]))();}});
+document.addEventListener('drop',e=>{
+  e.preventDefault();
+  const files=[...e.dataTransfer.files];
+  const afterPage=e.target.closest('.page-entry')?.querySelector('.page-card').dataset.pageId;
+  if(files.length)safeRun(()=>upload(files,{afterPage}))();
+});
 safeRun(async()=>{
   const boot=await refreshProjects();const last=localStorage.getItem('sharpener-project');
   if(last&&boot.projects.some(p=>p.id===last))await loadProject(last);

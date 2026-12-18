@@ -231,7 +231,7 @@ main{display:grid;grid-template-columns:var(--rail) minmax(0,1fr) var(--side);he
 .topbar .ui-icon{width:19px;height:19px}
 #projectSelect{width:clamp(106px,12vw,200px);text-overflow:ellipsis;font-weight:500;font-size:14px;border-color:transparent;padding:6px 4px}
 #projectSelect:hover{background:#f5f7fa}
-#manageWorkspacesBtn,#newBtn{padding:5px}
+#manageWorkspacesBtn{padding:5px}
 #manageWorkspacesBtn .ui-icon{stroke-width:3}
 .topbar .actions{margin-left:auto;gap:8px}
 .topbar #exportBtn{color:white;background:var(--green);padding:10px 17px}
@@ -272,7 +272,19 @@ body:has(#welcome:not([hidden])) .batchbar{display:none}
 .panel-tabs [role=tab][aria-selected=true]{border-color:var(--green);color:var(--green);font-weight:650}
 .count{font-size:12px}
 .pages,.regions{overflow:auto;min-height:0;flex:1;padding:14px 12px 0 8px;scroll-padding:12px}
-.page-card{position:relative;display:flex;width:100%;align-items:center;gap:7px;border:0;background:none;padding:0;margin-bottom:16px}
+.page-entry{position:relative;margin-bottom:22px}
+.page-card{position:relative;display:flex;width:100%;align-items:center;gap:7px;border:0;background:none;padding:0;scroll-margin-bottom:17px}
+.page-insert{
+  position:absolute;right:12%;bottom:0;transform:translateY(50%);z-index:2;
+  display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;
+  color:white;background:#e37e43;box-shadow:0 2px 5px #48210b38;
+  opacity:0;pointer-events:none;transition:opacity .12s,background .12s;
+}
+.page-insert .ui-icon{width:20px;height:20px;stroke-width:2.5}
+.page-card.selected+.page-insert,.page-entry:is(:hover,:focus-within) .page-insert{opacity:1;pointer-events:auto}
+.page-insert:hover:not(:disabled),.page-insert:focus-visible{background:#cb6026}
+@media(hover:none){.page-insert{opacity:1;pointer-events:auto}}
+.pages:has(.dragging) .page-insert,.page-entry .page-insert:disabled{display:none}
 .page-card span{font-size:13px;min-width:19px;text-align:center;color:#4c5562}
 .page-card img{flex:1;min-width:0;width:0;aspect-ratio:16/9;object-fit:contain;background:#f3f5f6;border-radius:5px;box-shadow:0 0 0 1px #ced5dd}
 .page-card.selected img{box-shadow:0 0 0 2px var(--green)}
@@ -340,7 +352,7 @@ kbd{font:12px system-ui,sans-serif;background:#f5f7fa;border:1px solid var(--lin
   .viewbar{height:66px}
   .library-tabs{height:58px}
   .pages{padding:20px 16px 0 10px}
-  .page-card{margin-bottom:20px;gap:11px}
+  .page-card{gap:11px}
   .page-card span,.canvas-foot,#zoom,.inspector .field,.inspector .field input,.inspector .field select,#fontField,#fontSearch,#fitBtn{font-size:14px}
   .inspector{padding-inline:20px}
   .property-section>summary,.inspector .field textarea{font-size:16px}
@@ -391,7 +403,7 @@ kbd{font:12px system-ui,sans-serif;background:#f5f7fa;border:1px solid var(--lin
   .topbar .actions button:not(#exportBtn) span{display:none}
 }
 @media(max-width:1080px){
-  .topbar .batchbar button span,#importBtn span{display:none}
+  .topbar .batchbar button span{display:none}
   :root{--rail:162px;--side:278px}
   .library-tabs{gap:3px;padding:0 4px}
   .panel-tabs [role=tab]{font-size:13px}
@@ -431,6 +443,8 @@ kbd{font:12px system-ui,sans-serif;background:#f5f7fa;border:1px solid var(--lin
   .library-tabs [role=tab]{font-size:11px}
   .pages{padding:10px 7px 0 3px}
   .page-card{gap:2px}
+  .page-insert{width:24px;height:24px;right:8%}
+  .page-insert .ui-icon{width:17px;height:17px}
   .page-card span{min-width:14px;font-size:11px}
   .shortcut-list{grid-template-columns:1fr}
   #shortcutsDialog{padding:14px}
@@ -444,5 +458,5 @@ kbd{font:12px system-ui,sans-serif;background:#f5f7fa;border:1px solid var(--lin
 }
 @media(max-width:340px){
   .topbar .batchbar .ui-icon{display:none}
-  .topbar button,#manageWorkspacesBtn,#newBtn{padding:4px}
+  .topbar button,#manageWorkspacesBtn{padding:4px}
 }

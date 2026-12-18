@@ -3,7 +3,6 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>文字重绘 · AI Text Sharpener</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/app.css"></head>
 <body>
 <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M2 7V5a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7Z M2 9h20"/></symbol>
   <symbol id="i-folder-plus" viewBox="0 0 24 24"><path d="M2 7V5a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7Z M12 10v7m-3.5-3.5h7"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 5 3 11l6 6M3 11h12a6 6 0 0 1 0 12h-3"/></symbol>
   <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 5 6 6-6 6M21 11H9a6 6 0 0 0 0 12h3"/></symbol>
@@ -38,9 +37,6 @@
   <div class="workspace-tools">
     <select id="projectSelect" aria-label="切换项目"><option value="">选择项目</option></select>
     <button id="manageWorkspacesBtn" title="管理工作区" aria-label="管理工作区"><svg class="ui-icon" aria-hidden="true"><use href="#i-more"/></svg></button>
-    <button id="newBtn" hidden title="导入为新项目" aria-label="导入为新项目"><svg class="ui-icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
-    <button id="importBtn" hidden title="在当前页之后导入图片或 PPTX"><svg class="ui-icon" aria-hidden="true"><use href="#i-folder"/></svg><span>导入</span></button>
-    <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp,.pptx" multiple hidden>
   </div>
   <div class="history-actions">
     <button id="undoBtn" title="撤销 Ctrl+Z" aria-label="撤销" disabled><svg class="ui-icon" aria-hidden="true"><use href="#i-undo"/></svg></button>
@@ -64,6 +60,7 @@
       <button id="regionsTab" role="tab" aria-selected="false" aria-controls="regionsPanel" data-panel="regionsPanel" tabindex="-1">本页文字 <span id="regionCount" class="count">0</span></button>
     </div>
     <section id="pagesPanel" class="library-panel" role="tabpanel" aria-labelledby="pagesTab">
+      <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp,.pptx" multiple hidden>
       <div id="pages" class="pages"><p class="muted empty-small">暂无页面</p></div>
       <div class="page-order-tools" role="group" aria-label="页面管理">
         <button id="pageUpBtn" title="上移当前页 Ctrl+↑" disabled><svg class="ui-icon" aria-hidden="true"><use href="#i-up"/></svg>上移</button>
@@ -350,7 +347,7 @@
     </section>
   </div>
 </dialog>
-<dialog id="helpDialog"><div class="dialog-head"><h2>使用说明</h2><button id="closeHelp" class="icon-btn">×</button></div><ol><li>左侧「页面」切换幻灯片，「本页文字」查找当前页的文字框；右侧「文字编辑」调整文字，「原图修复」处理原字擦除与背景。</li><li>新导入的页面插在当前页之后。左侧可拖动缩略图排序，或使用「上移／下移」与 Ctrl+↑／↓；排序自动保存，可撤销。点击缩略图下方的「删除」或在缩略图上按 Delete 删除页面，Ctrl+Z 可恢复。导入图片后，点击「识别本页」或「批量识别」。识别与拟合在本机运行。</li><li>核对识别文字；编辑后会自动更新预览。若想重新贴合原图，再点「自动匹配字体」。</li><li>调整字体、字重、字号、字距与位置；选中绿色文字框，拖动框内移动、拖动四角缩放、上方圆点旋转，文字随拖动实时变化。字号、字距自动四舍五入为整数。在空白处按住左键拖动可框选完整包含的多个文字框，拖动已选文字可整体移动，Delete 删除；Shift 点击可增减选择，点击空白取消选择。同一段落每行选一个框，在「对齐与分布」点「两端对齐」（Ctrl+J），末行保持左对齐。也可点「保留选中原图」（跳过锁定区域）。右侧也可批量修改字体／字重、字号、字距、笔画和颜色，不同值显示「多种」，每次批量修改可一次撤销。拖动靠近页面中心、边缘或其他文字框时，紫色参考线出现并自动吸附；按住 Alt 临时关闭，或取消「对齐吸附」。方向键可精确微调；在「原图修复」中调整擦除范围时显示橙色框。</li><li>在重绘视图下按住重绘旁的对比图标临时查看原图，松开返回；也可切换「原图」与「重绘」检查。复杂图片背景可尝试「纹理局部修复」。</li><li>点击「导出」，选择页面范围和 PPTX、SVG 或 PNG 格式。选择保存文件夹与文件名；全部页面的 SVG / PNG 会按页码打包为 ZIP，同名文件自动编号。顶部项目名旁的「⋯」可删除工作区，并在回收站恢复。所有修改自动保存在本机。PPTX 可选「可编辑文字」或「矢量轮廓」。可编辑模式的正文能在演示软件中改字，公式保留轮廓；字体与显示可能有细微差异。SVG 和轮廓 PPTX 继续改字需回到本应用。</li><li>「集中复核」汇总拟合较弱、异常字距、文字相碰等提示。可定位文字、保留单处原图或批量保留本页。</li><li>选中文字框后，可在「字体与样式 → 多色文字」中为当前页或全部页面批量提取颜色。</li><li>Ctrl+Z 撤销，Ctrl+Shift+Z 或 Ctrl+Y 重做；也可点击顶部 ↶ / ↷。输入框编辑、移动、调整 OCR 框、删除及匹配结果均可撤销。每页保留最近 80 步，切换页面、自动保存和导出不会清空；刷新窗口后清空。</li></ol><p>支持水平、倾斜及整行旋转的单行文字；旋转角度可自动识别或手动调整。扫描按文字识别；在「文字内容」中输入 \[...\]、\(...\) 或 $$...$$，自动排版其中的 LaTeX。同一行多色文字可从原图提取，也可选中文字手动着色；弧形、透视变形、逐字竖排、复杂艺术字仍需拆分、校正；低置信识别默认保留原图。拟合分数用于比较候选，不是正确率。</p><p id="dataPath" class="muted"></p></dialog>
+<dialog id="helpDialog"><div class="dialog-head"><h2>使用说明</h2><button id="closeHelp" class="icon-btn">×</button></div><ol><li>左侧「页面」切换幻灯片，「本页文字」查找当前页的文字框；右侧「文字编辑」调整文字，「原图修复」处理原字擦除与背景。</li><li>点击左侧缩略图下沿的「＋」，在该页后插入图片或 PPTX。左侧可拖动缩略图排序，或使用「上移／下移」与 Ctrl+↑／↓；排序自动保存，可撤销。点击缩略图下方的「删除」或在缩略图上按 Delete 删除页面，Ctrl+Z 可恢复。导入图片后，点击「识别本页」或「批量识别」。识别与拟合在本机运行。</li><li>核对识别文字；编辑后会自动更新预览。若想重新贴合原图，再点「自动匹配字体」。</li><li>调整字体、字重、字号、字距与位置；选中绿色文字框，拖动框内移动、拖动四角缩放、上方圆点旋转，文字随拖动实时变化。字号、字距自动四舍五入为整数。在空白处按住左键拖动可框选完整包含的多个文字框，拖动已选文字可整体移动，Delete 删除；Shift 点击可增减选择，点击空白取消选择。同一段落每行选一个框，在「对齐与分布」点「两端对齐」（Ctrl+J），末行保持左对齐。也可点「保留选中原图」（跳过锁定区域）。右侧也可批量修改字体／字重、字号、字距、笔画和颜色，不同值显示「多种」，每次批量修改可一次撤销。拖动靠近页面中心、边缘或其他文字框时，紫色参考线出现并自动吸附；按住 Alt 临时关闭，或取消「对齐吸附」。方向键可精确微调；在「原图修复」中调整擦除范围时显示橙色框。</li><li>在重绘视图下按住重绘旁的对比图标临时查看原图，松开返回；也可切换「原图」与「重绘」检查。复杂图片背景可尝试「纹理局部修复」。</li><li>点击「导出」，选择页面范围和 PPTX、SVG 或 PNG 格式。选择保存文件夹与文件名；全部页面的 SVG / PNG 会按页码打包为 ZIP，同名文件自动编号。顶部项目名旁的「⋯」可删除工作区，并在回收站恢复。所有修改自动保存在本机。PPTX 可选「可编辑文字」或「矢量轮廓」。可编辑模式的正文能在演示软件中改字，公式保留轮廓；字体与显示可能有细微差异。SVG 和轮廓 PPTX 继续改字需回到本应用。</li><li>「集中复核」汇总拟合较弱、异常字距、文字相碰等提示。可定位文字、保留单处原图或批量保留本页。</li><li>选中文字框后，可在「字体与样式 → 多色文字」中为当前页或全部页面批量提取颜色。</li><li>Ctrl+Z 撤销，Ctrl+Shift+Z 或 Ctrl+Y 重做；也可点击顶部 ↶ / ↷。输入框编辑、移动、调整 OCR 框、删除及匹配结果均可撤销。每页保留最近 80 步，切换页面、自动保存和导出不会清空；刷新窗口后清空。</li></ol><p>支持水平、倾斜及整行旋转的单行文字；旋转角度可自动识别或手动调整。扫描按文字识别；在「文字内容」中输入 \[...\]、\(...\) 或 $$...$$，自动排版其中的 LaTeX。同一行多色文字可从原图提取，也可选中文字手动着色；弧形、透视变形、逐字竖排、复杂艺术字仍需拆分、校正；低置信识别默认保留原图。拟合分数用于比较候选，不是正确率。</p><p id="dataPath" class="muted"></p></dialog>
 <script src="/canvas-geometry.js"></script>
 <script src="/color-runs.js"></script>
 <script src="/review.js"></script>
