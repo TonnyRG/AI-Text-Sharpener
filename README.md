@@ -1,92 +1,193 @@
-# AI Text Sharpener
+# 文字重绘 · AI Text Sharpener Studio
 
-Replace blurry text in AI-generated images with crisp, editable vector text — then export the cleaned-up deck back to PPTX.
+在本机识别 AI 图片中的文字，匹配接近原图的字体、字重、字号、字距和位置，擦除旧字后以真实字体轮廓重绘。保留原图设计，重点改善文字的清晰度与还原程度。
 
-AI image generators are great at illustration but bad at text: the result is usually a soup of half-formed characters. This tool detects every text region with PaddleOCR, gently erases the originals, and rasters back sharp vector text in fonts of your choice. Everything is editable in a local browser editor before the final render.
+**v0.4.0：Linux 本地应用首版，已在 Fedora 44 / Python 3.12 上验证。** 无需 API Key，OCR 与字体匹配均在本机进行。首次安装需要联网下载依赖；处理图片不调用云服务。
 
-## Status
+## 当前电脑直接使用
 
-`v0.1` — MVP feature-complete. End-to-end pipeline works on Windows. Linux/macOS support is mostly untested.
-
-## Features
-
-- **OCR text detection** with PaddleOCR (PP-OCRv5 server models, CPU or GPU)
-- **Soft-erase** original blurry text without obvious patches
-- **SVG / PNG output** rendered with resvg — vector-perfect text
-- **Local browser editor** for hand-fixing OCR mistakes, font, color, position, alignment
-  - PPT-style interactions: marquee multi-select, drag, arrow-key nudge, snap-to-align
-  - Right-click rich formatting: superscript / subscript / bold / color / size per character
-  - Inline spans for mixed formatting in one text line (e.g. `H₂O`)
-  - Eyedropper color picker (uses native EyeDropper API where available)
-  - Auto-render with debounce; auto-fit font sizes to bbox
-  - Undo / redo (Ctrl+Z / Ctrl+Y)
-- **Font management**: scans installed system fonts grouped by language; drop additional `.ttf`/`.otf`/`.ttc` into `fonts/` to import
-- **Multi-slide projects**: PPT import via PowerPoint COM (Windows), batch processing, flat-image PPTX export
-
-## Install
+在应用菜单搜索 **文字重绘**，或运行：
 
 ```bash
-python -m venv .venv
-.venv\Scripts\activate              # Windows
-# source .venv/bin/activate         # Linux / macOS
-pip install -e .
+./scripts/launch-studio.sh
 ```
 
-PaddlePaddle is the heavyweight dependency. Default install gets the CPU build. For GPU, follow the [PaddlePaddle install guide](https://www.paddlepaddle.org.cn/install/quick) and pick the matching wheel before `pip install -e .`.
+启动后访问 <http://127.0.0.1:8766>。界面内有可直接体验的中英文测试示例。
 
-Windows-CPU users: set these env vars to avoid a known OneDNN bug:
+1. 导入 PNG、JPEG 等图片或 PPTX。整页图片直接保留原始像素；包含文字、图表、组合形状、裁剪或旋转图片的页面自动转为高清图片，无需手动逐页导出。混合 PPT 按页选择处理方式。
+2. 点击 **批量识别**，选择 **重新识别全部页面** 或 **仅处理未完成页面**；只处理一页时点击 **识别本页**。
+3. 切换 **原图／重绘**，或按住旁边的 **对比图标** 检查效果；点击文字区域可改文字、字体及字重、字号、字距、颜色和坐标，也可拖动微调。
+4. 右侧按内容、字体与样式、位置与旋转、原字擦除范围分组，可点击标题折叠；字体候选与详细说明按需展开。修改后会自动更新预览，也可点击缩放菜单旁的 **↻** 或按 Ctrl+Enter 刷新预览。预览复用导出的矢量渲染逻辑，不会清空撤销记录。展开 **更多匹配选项**，选择 **按当前字体匹配**，可固定字体重新估计字号、字距与位置。
+5. **Ctrl+Z** 撤销，**Ctrl+Shift+Z / Ctrl+Y** 重做。每页保留最近 80 步；切换页和导出不会清空，切换项目或刷新窗口后清空。
+6. 点击 **导出…**，先选择 **当前页 / 全部页面**，再选择 **PPTX / SVG / PNG**。全部页面的 SVG / PNG 按页码打包为 ZIP，当前页直接下载单文件；PPTX 包含所选范围。可选择保存文件夹（浏览目录或填写完整路径）并修改文件名，自动补齐扩展名；同名文件自动编号，不覆盖已有文件。导出完成后显示实际路径，并记住上次保存目录。编辑数据 JSON 备份也保存到所选目录。项目自动保存在本机，关闭网页后可继续编辑。
+
+**界面分区：** 左侧「页面 / 本页文字」分别使用完整列表空间；中间上方放选择移动、添加文字与原图对比，下方放文字框、吸附和缩放；右侧「文字编辑」调整内容、字体和位置，「原图修复」调整原字擦除与背景。切回文字编辑会退出橙色擦除框模式；集中复核的「定位文字」自动打开文字列表与编辑面板。页签支持左右方向键、Home / End，切换本身不改动项目。参照产品和取舍见 [界面参考记录](docs/ui-reference-notes.md)。
+
+## 输出格式
+
+| 格式 | 文字形式 | 用途 |
+| --- | --- | --- |
+| SVG | 真实字体的矢量路径 | 放大文字仍清晰，无需接收方安装字体 |
+| PNG | 原图分辨率的无损位图 | 通用预览与图片工作流 |
+| PPTX | 可编辑文字 / 矢量轮廓 + 位图背景 | 正文可导出为原生文本框；也可选轮廓模式保持外观 |
+
+**集中复核：** 顶部「集中复核」按页汇总拟合较弱、识别不确定、异常字距、窄体／斜体、文字相碰及超出页面的区域。提示不代表必然错误；点击「定位文字」可跳转到重绘视图中的文字框；「保留原图」保留此框内的原始像素及识别参数，点击「恢复重绘」即可恢复重绘。支持本页未锁定待复核区域批量保留，单处和批量保留均可 Ctrl+Z 撤销。旧工作区无需重新 OCR 即可复核。
+
+**局部文字样式：** 在右侧「文字内容」中选中字后右键，可调整所选部分的字体／字重、字号、颜色、字距和笔画加粗，点击「应用」后更新预览。不同属性值显示「多种」；未改动的属性保持原样。支持清除所选样式、Ctrl+Z、自动保存及 SVG／PNG／矢量 PPTX 导出。修改整行或多选区域的某个属性会统一该属性；拖动缩放会同步缩放局部字号。改字保留未改动部分的样式，新输入继承替换位置或前一个字的样式。行内 LaTeX 按完整公式调整大小与颜色，数学字体仍由公式排版组件提供。位置、旋转和原字擦除范围作用于整个区域。
+
+**多色文字**　识别文字或匹配字体时，工具会自动尝试提取同一行中的强调色。要为已有结果补提颜色，选中一个文字框，展开右侧「字体与样式 → 多色文字」。点击「提取本行颜色」处理这一行，或点击「批量提取颜色…」选择当前页或全部页面。批量提取保留文字和排版，跳过锁定、保留原图和已手动配色的区域。拟合较弱、文字内容已变化、仅有明暗差异或颜色证据不足时保留现有配色。
+
+可逐片段修正颜色，也可先在文字内容中选中字，再点击「给选中文字着色」。移动和缩放保留配色，修改文字内容会清除旧分色。修改整行颜色或点击「整行统一颜色」可退出多色。配色改动支持按页撤销。预览、SVG、PNG 和轮廓 PPTX 使用同一套轮廓，可编辑 PPTX 使用文字颜色样式。自动提取适用于纯色片段，标点边界、复杂渐变和特殊字形仍需核对。
+
+**局部识别**　点击画布上方「框选识别」，在原图上拖出范围，松开后识别其中一行或多行普通文字。要重读已有文字框，可以选中它，在右侧「文字编辑 → 内容」点击「重新识别文字」。如果要扩大或缩小读取范围，先在「原图修复」中调整原字框。识别成功后会重新匹配新文字的样式与位置，按一次 Ctrl+Z 即可撤销。框选会跳过锁定、指定保留原图和公式的区域。首次只扫描局部的页面可通过「批量识别 → 仅处理未完成页面」补齐其余文字。
+
+**框选公式**　遇到被 OCR 拆开的分式或矩阵，点击「框选公式」，拖框包住整条原公式。选区先显示底色（默认白色，可改色），在弹窗直接输入 LaTeX，如 `\frac{E_{\max}}{EC_{50}}`，再点「应用公式」。公式会按选区大小居中排版。完整框入的未锁定文字框会被替换；跨过边界的文字框会保留，只有选区内的部分被底色盖住。取消或输入无效时保留原内容，应用后可一次撤销。后续可在「文字编辑」改公式，在「原图修复」改底色。
+
+**保存位置**　在「导出 → 保存文件夹 → 选择」中点击左侧磁盘名，即可浏览其他盘或移动硬盘。点击左下角「新建文件夹」，输入名称并按 Enter 创建并进入新目录，按 Esc 取消输入。点击「选择此文件夹」确认保存位置。GNOME 下标有「挂载」的磁盘仅在点击时连接。新接入的设备可点刷新。若系统未提供磁盘列表，可先在文件管理器中打开目标盘，再填写完整路径。
+
+**快捷键**　按 F1 或点击顶部「快捷键」查看列表。页面管理按钮位于缩略图下方。点击缩略图后 Delete 删除该页，选中文字框后 Delete 删除选框。在文字输入框内，Delete 和 Ctrl+A 仅作用于输入内容。
+
+| 场景 | 快捷键 | 操作 |
+| --- | --- | --- |
+| 工作区 | Ctrl+M / Ctrl+Shift+D | 在当前页之后插入同尺寸空白页 / 复制当前页，均可撤销 |
+| 翻页 | PageUp / PageDown、Home / End | 上一页 / 下一页、首页 / 末页 |
+| 缩略图 | ↑ / ↓、Ctrl+↑ / ↓、Ctrl+Home / End | 切换页、移动页、移至开头 / 末尾 |
+| 缩略图或文字框 | Ctrl+D | 复制所选页或可编辑文字框 |
+| 画布 | Ctrl+A、Tab / Shift+Tab | 全选本页文字框、选中后向后 / 向前切换 |
+| 文字框 | F2、Esc | 编辑文字、退出编辑或取消选择 |
+| 视图 | Ctrl+加号 / 减号、Ctrl+Alt+O | 放大 / 缩小、适应窗口 |
+| 文件 | Ctrl+S、Ctrl+Shift+S | 保存工作区、打开导出窗口 |
+
+复制页面同时复制重绘结果、修复笔触和原有备注。新建空白页不添加备注。复制文字框时保留样式并稍微错开位置，副本默认仅叠字，避免重复擦除原图。浏览器可能优先处理部分组合键，可使用相应按钮。
+
+**页面顺序：** 将鼠标移到左侧缩略图，点击下沿正中的「＋」或把文件拖到该缩略图上，即可在这页后插入图片或 PPTX。批量导入保持原顺序，完成后选中第一张新页面。新建独立项目可在项目下拉框选择「＋ 新建项目…」。左侧「页面」可拖动缩略图排序，插入位置显示绿色线；也可使用「上移／下移」，或在缩略图上按 Ctrl+↑／↓。排序立即保存，支持 Ctrl+Z / Ctrl+Shift+Z 撤销与重做；文字编辑和原 PPT 备注跟随原页面，全部导出使用调整后的顺序。导入新页面后，旧排序的撤销记录会清除，已有文字编辑的撤销记录保留。
+
+**删除页面：** 在左侧「页面」选择缩略图，点击缩略图下方的「删除」；缩略图获得焦点时也可按 Delete / Backspace。删除后打开相邻页，允许删空工作区后重新导入。Ctrl+Z 恢复页面及其文字、修复笔触和原备注，Ctrl+Shift+Z 重做；撤销记录与其他编辑一样仅在本次打开期间保留。删除只移出工作区页面列表，不删除原始导入文件；内部页面素材保留供撤销使用。导出不包含已删除页面。删除或恢复后会清除旧排序撤销记录，保留文字编辑记录。
+
+**工作区管理：** 顶部项目名旁的「⋯」可删除工作区。删除后进入应用回收站，可随时恢复；不会删除最初导入的图片或 PPTX。删除当前工作区会打开剩余工作区，没有剩余时回到导入界面。识别、匹配或导出进行中不能删除工作区。
+
+**直接在画布编辑：** 已处理的页面打开后显示重绘结果。选中绿色文字框，拖框内移动文字，拖四角缩放，拖上方圆点旋转（接近 0°、±45°、±90°、±135°、180° 或其他重绘文字角度的 3° 内自动吸附；显示角度和紫色参考线；Shift 按 15° 旋转，Alt 临时关闭吸附）；字号、字距与笔画随缩放变化，原图擦除范围保持在原处。拖动时直接显示文字变化，松开后自动保存，并用导出同样的渲染器更新预览。普通文字和已启用的公式均支持；锁定或保留原图的区域不参与拖动。移动时靠近页面中心／边缘、其他重绘文字框的边缘／中心，会显示紫色参考线并自动吸附；吸附距离随缩放换算，参考线不进入导出。取消「对齐吸附」或按住 Alt 可自由移动，方向键仍可逐像素微调。一次拖动可用 Ctrl+Z 撤销。
+
+**字号与字距：** 自动匹配、手动输入和拖动缩放统一使用整数（负字距同样按绝对值四舍五入）。打开旧工作区时自动取整并刷新预览，无需确认；再次保存或导出时使用整数结果。字体匹配会比较附近的整数字号和字距，不再返回小数候选。
+
+**框选多个区域：** 在画布或周围空白处按住左键拖动，选中完全包含在框内的文字；反向拖动同样有效，旋转文字按实际四角判断。Shift / Ctrl 点击可增减选择，点击空白或按 Esc 取消。选中后可整体移动、方向键微调或 Delete 删除；锁定区域不参与移动或删除，保留原图的区域不参与移动。框选后点击右侧「保留选中原图」，可批量恢复选中文字区域的原始像素，预览和导出同步生效；锁定区域会跳过并提示。整体移动、删除和批量保留均可一次撤销。
+
+**对齐与分布：** 多选后在右侧选择左对齐、水平居中、右对齐、顶端对齐、垂直居中、底端对齐，或横向／纵向等间距。对齐以选中区域的可见边界为准；等间距至少选三处，固定首尾区域。支持旋转文字与公式，跳过锁定和保留原图区域，每次操作可一次撤销。原图视图下需先切回重绘。
+
+**基线对齐**　同一字号下，带有 p、g 等字母的文字框通常更高。选中同一行左右分开的水平文字框，点击「对齐与分布 → 基线对齐」，以最左侧可编辑文字为准，只调整其他文字的纵向位置。拖动单个文字框靠近相邻文字时也会吸附到基线，按住 Alt 可暂时关闭吸附。框线仍贴合各自的字形。
+
+**两端对齐**　在重绘视图中选中同一段落的多行水平文字，每行一个框。点击「对齐与分布 → 两端对齐」或按 Ctrl+J。工具以选区内可编辑文字的左右边界作为段落边界，按从上到下的顺序排版。前几行拉开中文字符或英文单词之间的间隙，最后一行左对齐并保留正常间距。没有可用间隙的单字、单词不会被拉伸。保留各行纵向位置、字体、字号和基础字距，不重新断行。跳过旋转、锁定、保留原图和独立公式框。点击「左对齐」可取消额外间距，Ctrl+Z 可撤销整次操作。可编辑 PPTX 仍为逐行文字框，使用文字间距保留排版。
+
+**批量角度：** 框选多个文字区域，在右侧「对齐与分布」输入角度，再点击「应用角度」或按回车。每次重新选择时默认 0°，可一次恢复水平，也支持 −180° 至 180° 内的小数角度。每个文字框绕自身中心旋转，保留位置、字号及原字擦除范围；跳过锁定和保留原图区域，已启用的公式也适用。改动自动更新预览，可一次 Ctrl+Z 撤销。
+
+**自动对齐校正：** 新识别页面在字体拟合后，依据原图实际字迹寻找至少三处相邻文字的共同边缘或中心线。仅校正高置信水平文字的轻微偏移（最多 4 px），再次对照原图，避免新碰撞；缩进、旋转文字、公式及手动／锁定区域不自动整理。不自动等间距或重新排版。已有结果不会自行改变；可使用多选按钮，或重新识别页面来应用自动校正。
+
+**多选批量样式：** 框选或 Shift 点击选中多个区域后，右侧显示「批量字体与样式」。可以统一字体／字重、字号、字距、笔画加粗与颜色；属性不同时显示「多种」，只修改操作的那一项。字号与字距自动取整；每次批量操作可一次撤销／重做。跳过锁定及保留原图区域，公式可批量改字号、笔画与颜色，但保持数学字体与排版。批量换字体先验证整批能否渲染，缺字时保留原样并提示。统一颜色会改为整行单色，修改其他属性保留原多色。
+
+**按参考文字统一：** 先选中一处满意的文字，点击「选择相近字号」高亮本页字号、方向和原字高度相近的普通文字，可用 Shift 点击增减选择；也可直接框选需要统一的区域。多选面板中选定「参考文字」，展开「统一属性」并勾选需要统一的属性，点击「统一所选属性」。默认勾选字体／字重、字号、字距和笔画加粗；例如只勾选字号与字距，即可保留各自字体及笔画设置。未勾选的属性（包括其局部文字样式）保持原样。保留文字内容、颜色和位置，跳过锁定及保留原图区域，支持一次 Ctrl+Z 撤销。相近字号选择只辅助选框，不判断内容是否属于同一级别，应用前可核对选择范围。
+
+**保守统一字号：** 新扫描中，同一精确字体、字重和笔画设置的至少三处相邻高置信文字，只有字号存在明确多数、差异不超过 2 px 且不超过 6% 时，才尝试归一。每处重新对照原图检查，限制位移与字距变化，避免超框或新增碰撞；证据不足则维持原结果。字体或字重不同、公式、旋转文字、锁定与手动编辑区域不会自动合并。已有结果可直接使用参考文字功能；自动归一需重新识别页面。
+
+**在文字中输入公式**　在「文字内容」里输入 `质量分数 \[w_C\]`，画布将在正文旁显示带下标的 *w*。同一文字框可以包含多个公式，也可以只填一个公式。支持 `\[...\]`、`\(...\)` 和 `$$...$$`，使用本地 MathJax 排版。预览与导出共用矢量字形，在 Studio 再次编辑时可修改 LaTeX 源码。
+
+识别本页、批量识别及局部重扫均使用文字 OCR，不自动判断公式。右侧只有一个「文字内容」编辑框，无需切换区域类别；输入上述定界符即可自动排版。未闭合的定界符、普通数字、百分比和中英混排仍作为文字。已有工作区的公式打开后自动显示为 LaTeX 源码，保留原有位置、样式与保留原图状态；仅打开不会改写工作区文件。
+
+**倾斜文字**　新识别或重新识别时，−3° 到 +3°（含边界）的文字默认按 0° 水平重绘。打开旧工作区和手动设置角度时不会自动归零。其他角度的文字会先校正方向再匹配字体，随后旋回原角度，支持整行旋转 90° 或 180°。右侧「位置与旋转 → 旋转角度」可精确输入，画布圆点可直接拖动，预览与 SVG / PNG / PPTX 同步。移动、缩放、旋转保持原图擦除位置，旋转框仍可对齐吸附、撤销。手动框选倾斜文字时，在「原图修复 → 原图文字角度」设原字方向后再匹配。弧形文字、透视变形及逐字直立的传统竖排仍需拆分处理。
+
+按住「重绘」旁的 **对比图标** 可临时隐藏重绘与框线，松开返回，也支持聚焦按钮后按住空格或回车。**原图** 模式仅供查看；修改原字的识别/擦除范围时，切换右侧 **原图修复 → 原字擦除范围**，再操作橙色框。
+
+**PPTX 文字方式：** 导出框默认选「可编辑文字」，正文按区域生成 PowerPoint / LibreOffice 原生文本框，可直接改字、调整字体、字号、颜色和字距，支持局部样式与旋转。正文中的简单直立上下标标记（如 `\[\mathrm{EC}_{50}\]`）会与正文合成同一个可编辑文本框，使用原生上下标，避免不同排版引擎使公式与文字重叠。独立公式、复杂公式及不支持的写法仍使用矢量轮廓，暂不能作为 Office 原生公式编辑。导出「当前页」与「全部页面」均支持此选项。
+
+可编辑模式引用本机字体名称，不嵌入字体；在其他电脑打开时需安装对应字体。LibreOffice 可能忽略原生文字描边，导致笔画加粗丢失。可编辑导出会按字形墨量与尺寸，在同一字体家族、倾斜及宽度类别中匹配接近的真实字重，避免文字明显变细；不修改工作区、预览或轮廓导出。匹配是近似的，极粗描边或缺少相邻字重时仍可能有差异；换电脑还可能受字体替代影响。已用 LibreOffice 检查代表性中英文、局部样式与旋转文本。对还原要求更高时选择「矢量轮廓」，继续在 Studio 中改字后重新导出。两种模式均保留修复后的背景、保留原图区域及原始备注；背景和保留原图区域仍是位图。旧导出文件需从工作区重新导出才具有原生可编辑文字，不能直接把旧轮廓转回文字。
+
+## 如何提高接近程度
+
+- 自动匹配会实际渲染一组本机字体，与原字形比较，给出前五个候选。分数只用于比较图形接近程度，不是 OCR 正确率或质量保证。
+- 匹配和擦字会排除框顶／框底与本行明显分离的邻行残片，保留本行的点、重音和标点；字重评分同时比较轮廓与墨迹量，减少普通文字被误加粗。单字符会比较水平与 OCR 角度，只有倾斜候选明显更接近原图时才采用；圆形编号框的边角背景不计入字形。现有区域需重新匹配或重新识别，已有手动编辑不会自动重算。
+- 中文和英文分别选择候选字体；初选字体后，会补充比较前三个候选字体家族的全部已安装直立字重（包括 Regular、Medium），避免候选数量限制漏掉合适字重。安装与原图接近的字体通常比反复调整字号更有效。
+- **笔画加粗 / px** 用于同一字体内的小幅增厚，0 表示原始字重，步长 0.05。优先选对真实字重，再尝试 0.1–0.5 px 微调；需要变细时改选较轻字重。增厚使用矢量描边，不改变字间的排版进位，预览、SVG 和轮廓 PPTX 使用同一几何轮廓；可编辑 PPTX 优先用同家族的相近真实字重代替描边；没有更合适字重时保留原生描边，部分软件可能不显示。
+- OCR 漏字时可手动画框；同一行混合字体、字号、颜色时请拆成多个区域。
+- **纯色 / 渐变补全**适合平面幻灯片；**纹理局部修复**适合较复杂背景；**保留背景，仅叠字**可用于已有干净底图。
+- 拟合和擦字都可能失误。低置信度、明显倾斜或无合适字体的区域默认保留原图；不满意的区域也可点击「保留原图」。
+- 原字擦除框与新文字位置独立：拖动新字后仍按原始位置擦除。橙色虚线表示擦除范围，绿色框表示新文字。
+- 模糊原字的浅色边缘会在有限距离内补充清理，减少移开文字后露出的残影。仅清理与已识别笔画相连、明显高于背景噪声的弱边缘；背景拟合不可靠时保留原有擦除范围，并保护被排除的邻行组件。预览与导出使用相同处理，已有项目按 Ctrl+Enter即可，无需重新识别。严重模糊、框外残影或复杂背景仍可能需要调整原字范围或切换背景处理方式。
+- 点击 **调整 OCR 框** 后，可拖动橙色框的八个边角手柄改变大小，拖动内部移动范围；也可输入框 X、Y、宽、高。调框不会移动或缩放重绘文字，需要时再匹配字体。清空文字内容会擦除原字；删除区域或关闭重绘则保留原图。
+- 识别时使用识别器的逐字位置校验整行框，再按完整笔画扩展边界，减少将邻近图形当成文字的情况。不按图形颜色或形状作特殊判断；文字与图形相连或重叠、字符定位不可靠时仍需手动调整。
+
+## 已知边界
+
+当前重点是水平单行的中英文常规排版。弯曲字、透视字、艺术变形、描边发光、阴影、复杂纹理和严重乱码，尚不能保证忠实恢复。AI 生成的字形也可能不对应任何现成字体。工具提供候选与手动校正，不承诺所有图片一键完美。
+
+PPTX 的单张铺满图片页无损提取，允许每侧不超过 1 个原图像素的适配误差。复杂页面由本机 LibreOffice 转换，再用 Poppler 渲染为长边 3200 px 的 PNG；包含隐藏页，并检查转换前后的页数一致。依赖 LibreOffice Impress 和 Poppler（Fedora：`sudo dnf install libreoffice-impress poppler-utils`；Ubuntu：`sudo apt install libreoffice-impress poppler-utils`）。纯图片页无需这两个组件。复杂页按 LibreOffice 的显示效果导入，缺少字体或特殊效果可能与 PowerPoint 略有不同；动画以静态页面导入。多图片可一次导入，也支持批量识别。
+
+**批量处理规则：**「识别 → 全部页面」提供两个选项：
+
+- **重新识别全部页面**：重新 OCR 并匹配字体，替换已有文字区域、样式、手动修改和锁定区域。开始前在项目的 `backups/before-rescan-*.json` 中保存配置备份，原始图片不变。
+- **仅处理未完成页面**：保留已完成结果，继续尚未识别或上次重扫未完成的页面。
+
+每完成一页自动保存。取消或单页失败时，该页旧结果仍保留，后续可选「仅处理未完成页面」续做。导出按所选范围包含当前页或全部页面，未识别的页面保留原图。
+
+## 在其他 Linux 电脑安装
+
+需要 Python 3.11–3.13（当前验证 3.12）、fontconfig、可用的中英文字体与浏览器。项目中不分发商业字体。字体可安装至 `~/.local/share/fonts`，运行 `fc-cache -f` 后重启应用。
 
 ```bash
-set FLAGS_use_mkldnn=0
-set PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK=True
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -e .
+.venv/bin/python -m ai_text_sharpener.studio
 ```
 
-## Quick start — single image
+在有 systemd 用户服务的桌面 Linux 上安装应用入口：
 
 ```bash
-ai-text-sharpener input.jpg -o output.png \
-  --title-font "Microsoft YaHei Bold" \
-  --body-font "Microsoft YaHei"
+.venv/bin/python scripts/install-linux.py
+./scripts/launch-studio.sh
 ```
 
-Output: `output.png` (rasterized) + `output.svg` (vector).
-
-## Editable workflow
-
-1. Generate a draft + review JSON:
-   ```bash
-   ai-text-sharpener input.jpg -o draft.png --review-json review.json
-   ```
-2. Open the browser editor:
-   ```bash
-   ai-text-sharpener-editor input.jpg review.json --output-png final.png
-   ```
-   Click into a text region, fix OCR mistakes, drag to reposition, right-click selected characters for super/subscript/color. Auto-saves as you go.
-3. Hit **Render** (or just let auto-render fire) for the final `final.png` + `final.svg`.
-
-## Batch PPT workflow
-
-Import a `.pptx` deck, edit slide-by-slide, and export back to a flat-image PPTX:
+服务按需启动，未设置登录自动启动。停止服务：
 
 ```bash
-ai-text-sharpener-ppt deck.pptx --output-dir examples/ppt_reviews/deck
-# Opens the multi-slide editor automatically.
-# When done, click "Export PPT" in the toolbar.
+systemctl --user stop ai-text-sharpener
 ```
 
-The exported PPTX has each slide as a full-bleed rendered PNG. Re-edit the source PPT if you need PowerPoint-level granularity; the exported deck is for distribution.
+不使用 systemd 时，可直接运行 `ai-text-sharpener-studio --port 8766`。服务器仅监听 `127.0.0.1`。项目默认位于 `~/.local/share/ai-text-sharpener/projects/`，遵循 `XDG_DATA_HOME`，也可通过 `--data-dir` 指定目录。备份请复制整个项目文件夹，包含原图与 `project.json`；单独 JSON 不包含原图。项目修改源码路径后需重新运行安装脚本。
 
-## Importing custom fonts
+当前 Linux 环境的依赖快照见 `requirements-linux.lock.txt`。这是 Python 3.12 / Linux 环境快照，不是 Windows 通用锁文件。
 
-Drop any `.ttf` / `.otf` / `.ttc` file into `fonts/` (created automatically at the project root on first editor launch) and refresh the browser. The font's internal family name appears under the **Imported** group in the Inspector's font picker, and is used by both the canvas preview and the final SVG render.
+## 开发与验证
 
-## Documentation
+渲染测试需要 fontconfig、拉丁字体及覆盖中文的字体。Ubuntu / GitHub Actions 使用 `fontconfig fonts-liberation fonts-noto-cjk fonts-noto-core fonts-dejavu-core fonts-crosextra-carlito`，可通过 `sudo apt-get install -y` 安装这些软件包。数字标点回归覆盖多种明确指定的字体，避免候选排序掩盖字形差异；测试不依赖个人安装的商业字体。
 
-- [docs/plans/2026-05-18-design.md](docs/plans/2026-05-18-design.md) — full design rationale
-- [docs/plans/2026-05-18-mvp-implementation.md](docs/plans/2026-05-18-mvp-implementation.md) — task-by-task implementation plan
-- [docs/mvp-validation-report.md](docs/mvp-validation-report.md) — per-slide validation results
-- [CONTRIBUTING.md](CONTRIBUTING.md) — dev setup, project layout, conventions
+```bash
+.venv/bin/python -m pip install -e '.[dev]'
+.venv/bin/python -m pytest -q
+```
+
+Studio 核心模块：`typography.py`（真实字形与布局）、`fidelity.py`（匹配与背景修复）、`studio_project.py`（持久化及矢量导出）、`studio.py`（本地服务）、`web/`（界面）。验证记录见 [docs/studio-validation.md](docs/studio-validation.md)。
+
+旧版 PaddleOCR 命令行和编辑器仍保留。需额外安装 `pip install -e '.[paddle]'`，使用方式见 [旧版工作流](docs/legacy-workflow.md)。旧工作流与 Studio 的项目格式、导出能力不同；旧文档中的原生文本编辑指旧编辑器内部，不表示导出的 PPTX 可原生编辑文字。
 
 ## License
 
-Apache 2.0 — see [LICENSE](LICENSE).
+Apache 2.0，见 [LICENSE](LICENSE)。
+
+### LaTeX 二维排版（可选，本机 CPU）
+
+在已有 Python 3.11 / 3.12 Studio 环境中运行：
+
+```bash
+.venv/bin/python scripts/install-formulas.py
+systemctl --user restart ai-text-sharpener.service
+```
+
+安装器下载约 260 MB 模型和 MathJax，另外创建 `.venv-formula`；不修改普通文字识别环境。需 Node.js 18+（可用 `--node /路径/node` 指定；本机 Codex 自带 Node 也可自动发现）。组件安装后，处理图片时不联网、不上传图片、不需要 API Key。模型、运行时配置和来源校验位于 `~/.local/share/ai-text-sharpener/formula/`。
+
+普通扫描不启用公式识别。安装后的本地 MathJax 负责将用户输入的 LaTeX 转换为矢量轮廓；预览与导出使用相同结果。保留旧公式识别后端仅用于兼容旧接口，编辑器不再提供区域类别及单独的公式面板。
+
+数学片段使用独立数学字体，支持分数、上下标、积分、根号、矩阵和分段结构，可调整字号、笔画粗细、颜色和位置；正文仍使用选定的本机字体。普通文字最多 512 个字符，含 LaTeX 时源码最多 4096 个字符（单个公式最多 2048）；公式内部允许换行。保留原图的区域依然是位图，启用重绘的字形为矢量轮廓。
+
+实现来源：[Pix2Text MFD](https://huggingface.co/breezedeus/pix2text-mfd-1.5)、[RapidLaTeXOCR](https://github.com/RapidAI/RapidLaTeXOCR)、[MathJax](https://github.com/mathjax/MathJax-src)。安装时固定版本与模型哈希；模型不随源码打包。MFD 模型卡标注 MIT，ONNX 元数据同时带有 Ultralytics AGPL-3.0 信息，二者不一致已记录，重新分发模型前需另行核实。MathJax 与 RapidLaTeXOCR 的许可文件保留在安装目录。
+
+**擦除笔刷**　点击画布上方「擦除笔刷」，在画布下方设置直径后涂抹背景残影，松开鼠标更新预览。每笔支持 Ctrl+Z 撤销、Ctrl+Y 重做，笔画随工作区保存并用于导出。适合小范围背景修复，复杂纹理需结合预览调整笔刷范围。
+
+**PPT 备注**　新导入的 PPT 会保存原文件，导出时逐页复制原备注及其格式、链接。没有备注的页面保持无备注。旧工作区若导入时未保存原 PPT，需要重新导入原文件才能恢复备注。
