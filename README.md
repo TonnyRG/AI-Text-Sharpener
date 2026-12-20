@@ -1,31 +1,41 @@
-# AI Text Sharpener · 图片转可编辑 PPT
+# AI Text Sharpener · 用 AI 画幻灯片，在 PowerPoint 里改字
 
-**Turn screenshots and AI-generated slides into editable PowerPoint text boxes.** [English](README.en.md)
+[English](README.en.md) · [生图提示词与教程](docs/image-first.md) · [Windows 便携版](https://github.com/TonnyRG/AI-Text-Sharpener/releases) · [Linux 安装](#linux) · [在线试用](https://colab.research.google.com/github/TonnyRG/AI-Text-Sharpener/blob/main/examples/image-to-pptx.ipynb) · [使用手册](docs/guide.md)
 
-把一整张幻灯片图片拖进 Studio，识别中英文、匹配字体、擦掉旧字，再导出能在 PowerPoint 里逐行修改的 PPTX。支持 PNG、JPG 和图片式 PPTX。桌面版在本机运行，无需 API Key。
+做一页带插图的 PPT，可以让 AI 直接生成文本框和形状，也可以让生图模型把**插图、文字和版式一起画成一张图**。喜欢第二种效果，又想在 PowerPoint 里改字？用 AI Text Sharpener 把图片转成可编辑的 PPT，原来的插图留在背景里。
 
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/TonnyRG/AI-Text-Sharpener/blob/main/examples/image-to-pptx.ipynb)
-[![Tests](https://github.com/TonnyRG/AI-Text-Sharpener/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/TonnyRG/AI-Text-Sharpener/actions/workflows/tests.yml)
+## 同一份文案，两种做法
 
-[Windows 便携版](https://github.com/TonnyRG/AI-Text-Sharpener/releases) · [使用说明](docs/windows.md) · [Linux 安装](#linux) · [真实案例](docs/examples.md) · [使用手册](docs/guide.md) · [反馈问题](https://github.com/TonnyRG/AI-Text-Sharpener/issues/new/choose)
-
-[![文献汇报封面在 Studio 中的重绘效果，十个绿色框对应可单独调整的文字区域，右侧插图保留](docs/images/dna-reviewed.png)](docs/examples.md)
-
-这张文献汇报封面原本是[一张 PNG](docs/images/dna-cover.png)。绿色框只在编辑时显示。下面两张截图来自同一个位置，汇报者把「研究者用一维氢谱」改成了「¹H NMR」。
-
-| 原图 | 重绘后手动改字 |
+| 直接生成 PPTX | 让 AI 画整页 |
 | --- | --- |
-| ![原图中的研究者用一维氢谱](docs/images/before.png) | ![改为带上标的 ¹H NMR](docs/images/after.png) |
+| [<img src="docs/images/workflow/native.png" width="480" alt="原生 PPTX 封面，右边的细胞由几何形状组成">](docs/images/workflow/native.png) | [<img src="docs/images/dna-cover.png" width="480" alt="整页生图封面，细胞膜延伸到页边，折叠的 DNA 与细胞器融入同一幅插图">](docs/images/dna-cover.png) |
+| 文字和示意图都能单独调整 | 插图可以铺满画面，但整页只能作为一张图选中 |
 
-**想试着改一次？** 用 [Google Colab 运行示例](https://colab.research.google.com/github/TonnyRG/AI-Text-Sharpener/blob/main/examples/image-to-pptx.ipynb)，选择「运行全部」。它会在云端识别这张公开封面，把左上角的课程名换成「文献精读」，并下载 PPTX。用 PowerPoint 选中课程名，就能继续改。处理私人文件请用本机版。
+两版都用深蓝标题、绿色重点和左文右图。左边是用 PptxGenJS 为这次对照制作的原生版，右边是实际文献汇报用过的 PNG。点开看右侧的细胞膜、细胞器和 DNA 折叠细节。
 
-## 更多真实案例
+## 整页生图还能用在哪些地方？
 
 | [科研插图](docs/examples.md#插图与双色标注--illustrated-slides) | [图标与分栏](docs/examples.md#图标与分栏--icons-and-columns) | [谱图与正文](docs/examples.md#谱图与正文--spectra-beside-editable-text) |
 | --- | --- | --- |
-| [![C3aR1](docs/images/cases/cover.jpg)](docs/images/cases/cover.jpg) | [![ADMET](docs/images/cases/admet.jpg)](docs/images/cases/admet.jpg) | [![DNA NMR](docs/images/cases/nmr.jpg)](docs/images/cases/nmr.jpg) |
+| [![C3aR1 受体与配体](docs/images/cases/cover.jpg)](docs/images/cases/cover.jpg) | [![Shiny-PreADME 五组图标](docs/images/cases/admet.jpg)](docs/images/cases/admet.jpg) | [![DNA i-motif 文献汇报中的实测谱图](docs/images/cases/nmr.jpg)](docs/images/cases/nmr.jpg) |
 
-[查看全部案例和编辑前后的对比](docs/examples.md)
+这些是[真实汇报校对后的页面](docs/examples.md)。右图保留了论文原始谱图，只有旁边的说明文字需要改。
+
+## 如果明天要换个课名呢？
+
+一张 PNG 放大后，笔画边缘会发虚。要把「现代分析测试技术」换成「文献精读」，哪怕只改一个错字，也得先处理旧字下面的背景。
+
+把这张图拖进 **Studio**，它会在本机识别中英文、匹配字体、擦除旧字，再把文字放回原位。这次我们指定替换了课程名，导出的 PPTX 里有 **10 个原生文本框**，右侧插图仍在背景里。
+
+| 原图放大 | 可编辑 PPTX 放大 |
+| --- | --- |
+| [![原图标题中的“形成受限”，笔画边缘模糊](docs/images/workflow/source-zoom.png)](docs/images/workflow/source-zoom.png) | [![重绘后相同四个字的笔画边缘](docs/images/workflow/redrawn-zoom.png)](docs/images/workflow/redrawn-zoom.png) |
+
+[![从可编辑 PPTX 实际渲染的封面，左上角已换成文献精读](docs/images/workflow/redrawn.png)](docs/images/workflow/redrawn.png)
+
+**自己试一次**　[在 Google Colab 打开示例](https://colab.research.google.com/github/TonnyRG/AI-Text-Sharpener/blob/main/examples/image-to-pptx.ipynb)，选择「运行全部」。下载后在 PowerPoint 里点一下「文献精读」，试着改成「组会汇报」。云端示例只用[公开原图](docs/images/dna-cover.png)，私人文件请用本机版，无需 API Key。
+
+[从零制作一套幻灯片，含可复制的生图提示词、校对方法和对比说明 →](docs/image-first.md)
 
 ## 快速开始
 
@@ -73,3 +83,5 @@ python3.12 -m venv .venv
 如果它帮你省下了重新排版的时间，欢迎在 [GitHub](https://github.com/TonnyRG/AI-Text-Sharpener) 点个 Star。
 
 [Apache License 2.0](LICENSE) · [验证记录](docs/studio-validation.md)
+
+[![Tests](https://github.com/TonnyRG/AI-Text-Sharpener/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/TonnyRG/AI-Text-Sharpener/actions/workflows/tests.yml)

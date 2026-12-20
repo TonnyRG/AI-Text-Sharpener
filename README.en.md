@@ -1,29 +1,41 @@
-# AI Text Sharpener · Image to editable PowerPoint
+# AI Text Sharpener · Draw slides with AI, edit the text in PowerPoint
 
-[简体中文](README.md) · [Windows portable](https://github.com/TonnyRG/AI-Text-Sharpener/releases) · [Windows guide](docs/windows.md) · [Linux setup](#linux) · [Real slide examples](docs/examples.md) · [Report an issue](https://github.com/TonnyRG/AI-Text-Sharpener/issues/new/choose)
+[简体中文](README.md) · [Prompts and walkthrough](docs/image-first.en.md) · [Windows portable](https://github.com/TonnyRG/AI-Text-Sharpener/releases) · [Linux setup](#linux) · [Try in Colab](https://colab.research.google.com/github/TonnyRG/AI-Text-Sharpener/blob/main/examples/image-to-pptx.ipynb) · [Gallery](docs/examples.md)
 
-Turn a screenshot, an AI-generated slide or an image-based PPTX into **native PowerPoint text boxes** over the original artwork. Studio runs Chinese and English OCR, matches installed fonts and repairs the background behind each line. The desktop app works locally without an API key.
+For an illustrated slide, try asking an image model to **draw the entire page**, including the layout and lettering. If you like the artwork but need to change the wording, AI Text Sharpener turns the text in that image into editable PowerPoint text boxes.
 
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/TonnyRG/AI-Text-Sharpener/blob/main/examples/image-to-pptx.ipynb)
-[![Tests](https://github.com/TonnyRG/AI-Text-Sharpener/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/TonnyRG/AI-Text-Sharpener/actions/workflows/tests.yml)
+## One brief, two ways to build a slide
 
-[![A real journal club slide in Studio with ten editable text regions and an intact illustration](docs/images/dna-reviewed.png)](docs/examples.md)
-
-This journal club slide started as [one PNG](docs/images/dna-cover.png). The green outlines are editor controls. Here the presenter replaced a Chinese phrase with “¹H NMR” while keeping the illustration in place.
-
-| Original image | After redrawing and a manual edit |
+| Generate a PPTX directly | Generate a full-slide image |
 | --- | --- |
-| ![Original Chinese text](docs/images/before.png) | ![Edited line with superscript in ¹H NMR](docs/images/after.png) |
+| [<img src="docs/images/workflow/native.png" width="480" alt="Native PowerPoint shapes form a cell and folded DNA">](docs/images/workflow/native.png) | [<img src="docs/images/dna-cover.png" width="480" alt="An illustrated cell extends beyond the slide edge, with folded DNA and organelles">](docs/images/dna-cover.png) |
+| Edit the shapes and text independently. | The art fills the page, but PowerPoint selects it all as one picture. |
 
-**Try it without installing Studio.** Open the [Google Colab demo](https://colab.research.google.com/github/TonnyRG/AI-Text-Sharpener/blob/main/examples/image-to-pptx.ipynb) and choose **Run all**. It runs OCR on the public slide in the cloud, changes the top-left course label to “文献精读” and downloads a PPTX. Click the label in PowerPoint to edit it again. Use the local app for private slides.
+Both covers use the same copy, navy and green palette, and left-hand text column. We built the left example with PptxGenJS for this comparison. The PNG on the right comes from a real journal club talk. Open it to see how the membrane, organelles and folded DNA fit together.
 
-## More real slides
+## Where this works well
 
-| [Illustrations](docs/examples.md) | [Icons and columns](docs/examples.md) | [Spectra and text](docs/examples.md) |
+| [Scientific illustrations](docs/examples.md#插图与双色标注--illustrated-slides) | [Icons and columns](docs/examples.md#图标与分栏--icons-and-columns) | [Spectra and text](docs/examples.md#谱图与正文--spectra-beside-editable-text) |
 | --- | --- | --- |
-| [![C3aR1](docs/images/cases/cover.jpg)](docs/images/cases/cover.jpg) | [![ADMET](docs/images/cases/admet.jpg)](docs/images/cases/admet.jpg) | [![DNA NMR](docs/images/cases/nmr.jpg)](docs/images/cases/nmr.jpg) |
+| [![C3aR1 and its ligands](docs/images/cases/cover.jpg)](docs/images/cases/cover.jpg) | [![Five ADMET icons](docs/images/cases/admet.jpg)](docs/images/cases/admet.jpg) | [![NMR traces beside editable commentary](docs/images/cases/nmr.jpg)](docs/images/cases/nmr.jpg) |
 
-[Browse the gallery and see the editing steps](docs/examples.md)
+These [reviewed slides](docs/examples.md) come from real talks. On the right, the presenter kept the published spectra intact and edited the commentary beside them.
+
+## What if the course name changes tomorrow?
+
+Zoom in on a PNG and the letters soften. Even a one-word correction means covering the old letters and repairing the background.
+
+Drop the slide into **Studio**. It recognizes Chinese and English text locally, matches installed fonts, repairs the background and places the text back on the slide. We changed the course name at the top left to “文献精读” (journal club). The exported PPTX contains **10 native text boxes** over the original illustration.
+
+| Original image, enlarged | Editable PPTX, same magnification |
+| --- | --- |
+| [![Original title detail](docs/images/workflow/source-zoom.png)](docs/images/workflow/source-zoom.png) | [![The same four characters rendered as native text](docs/images/workflow/redrawn-zoom.png)](docs/images/workflow/redrawn-zoom.png) |
+
+[![Rendered PPTX with the new course name at the top left](docs/images/workflow/redrawn.png)](docs/images/workflow/redrawn.png)
+
+**Try the edit yourself.** Open the [Google Colab demo](https://colab.research.google.com/github/TonnyRG/AI-Text-Sharpener/blob/main/examples/image-to-pptx.ipynb) and choose **Run all**. In the downloaded PPTX, click “文献精读” and type a new label. Colab processes the [public PNG](docs/images/dna-cover.png) in the cloud. For private slides, use the local app. No API key required.
+
+[Make your own deck with a sample prompt, review checklist and comparison notes →](docs/image-first.en.md)
 
 ## Quick start
 
@@ -67,3 +79,5 @@ Full-slide images are extracted directly. Complex slides require LibreOffice Imp
 [Report a problem](https://github.com/TonnyRG/AI-Text-Sharpener/issues/new/choose) with steps to reproduce and a cropped, anonymized example. See the [contribution guide](CONTRIBUTING.md) and [Apache 2.0 license](LICENSE).
 
 If Studio saved you some retyping, consider starring the [repository](https://github.com/TonnyRG/AI-Text-Sharpener).
+
+[![Tests](https://github.com/TonnyRG/AI-Text-Sharpener/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/TonnyRG/AI-Text-Sharpener/actions/workflows/tests.yml)
