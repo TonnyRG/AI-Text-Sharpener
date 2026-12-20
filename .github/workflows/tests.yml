@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main, master]
 
+permissions:
+  contents: read
+
 jobs:
   unit-tests:
     runs-on: ubuntu-latest
@@ -66,3 +69,52 @@ jobs:
                           message = (name + ': ' + failure.get('message', '')).replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
                           print(f'::error::{message}')
           PY
+
+  windows:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/windows.yml
+
+  publish:
+    needs: [unit-tests, windows]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'TonnyRG/AI-Text-Sharpener'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/windows-release.md
+            pyproject.toml
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows-x64
+      - name: Publish the verified Windows preview for this push
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          zip=AI-Text-Sharpener-Windows-x64.zip
+          sha256sum --check "$zip.sha256"
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          # A rerun keeps its number, so it cannot create a second release.
+          tag="v${version}-windows-preview.${GITHUB_RUN_NUMBER}"
+          repo="$GITHUB_REPOSITORY"
+          url="https://github.com/$repo"
+          if ! gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
+            cp .github/windows-release.md notes.md
+            printf '\n[Windows 说明](%s/blob/%s/docs/windows.md) · [提交 %s](%s/commit/%s)\n' \
+              "$url" "$GITHUB_SHA" "${GITHUB_SHA:0:7}" "$url" "$GITHUB_SHA" >> notes.md
+            gh release create "$tag" --repo "$repo" --target "$GITHUB_SHA" --prerelease \
+              --title "AI Text Sharpener $version · Windows x64 预览版 #$GITHUB_RUN_NUMBER" \
+              --notes-file notes.md "$zip" "$zip.sha256"
+          fi
+          test "$(gh api "repos/$repo/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
+          gh api "repos/$repo/releases/tags/$tag" | jq -e --arg zip "$zip" '
+            .prerelease and (.draft | not) and
+            ([.assets[] | select(.state == "uploaded" and .size > 0) | .name] |
+             index($zip) != null and index($zip + ".sha256") != null)'
+          echo "[Windows x64 · $tag]($url/releases/tag/$tag)" >> "$GITHUB_STEP_SUMMARY"
