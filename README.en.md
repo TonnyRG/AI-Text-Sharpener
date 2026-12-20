@@ -8,20 +8,52 @@ The entire slide is then a single bitmap. The text is part of the image, so Powe
 
 AI Text Sharpener recognizes the text, finds similar fonts on your computer and repairs the background where the original lettering appeared. It places **editable PowerPoint text boxes** over that background, preserving the layout and visual style as closely as possible.
 
-## Before and after
+## Two ways to make the same slides
 
-This journal club cover started as a single PNG. The course name, paper title and cell illustration were all part of the same image. The exported slide contains **10 editable text boxes**.
+On the left, AI used PptxGenJS to build editable slides with PowerPoint text boxes and shapes. The images on the right come from presentations made with an image model. The slides on the left follow the wording, colors and general layout of the images on the right. They use no external artwork.
 
-| Original image | Exported PowerPoint slide |
+| AI-built PPTX | AI-generated image |
 | --- | --- |
-| [<img src="docs/images/dna-cover.png" width="480" alt="Original cover with a long green course name">](docs/images/dna-cover.png) | [<img src="docs/images/workflow/redrawn.png" width="480" alt="Exported cover with the shorter course name and the same cell illustration">](docs/images/workflow/redrawn.png) |
-| [![Soft edges in the original title](docs/images/workflow/source-zoom.png)](docs/images/workflow/source-zoom.png) | [![Sharp edges in the exported title](docs/images/workflow/redrawn-zoom.png)](docs/images/workflow/redrawn-zoom.png) |
+| [<img src="docs/images/workflow/receptor-direct.png" width="480" alt="Editable shapes and arrows in a receptor diagram">](docs/images/workflow/receptor-direct.png) | [<img src="docs/images/workflow/receptor-image.png" width="480" alt="Illustrated ligands, a receptor and proteins below the membrane">](docs/images/workflow/receptor-image.png) |
+| [<img src="docs/images/workflow/route-direct.png" width="480" alt="Six numbered steps linked with arrows">](docs/images/workflow/route-direct.png) | [<img src="docs/images/workflow/route-image.png" width="480" alt="A separate illustration for each step of the workflow">](docs/images/workflow/route-image.png) |
+| [<img src="docs/images/workflow/native.png" width="480" alt="A cell and folded DNA built from native shapes">](docs/images/workflow/native.png) | [<img src="docs/images/dna-cover.png" width="480" alt="A cell with a membrane, organelles and folded DNA">](docs/images/dna-cover.png) |
 
-**Editing the text.** In the exported slide, the course name at the top left changed from “现代分析测试技术” to “文献精读”. The title and citation can also be edited independently without regenerating the illustration.
+In the first pair, the two ligands appear as labeled ovals on the left and distinct molecular illustrations on the right. In the second, a funnel and a magnifying glass help distinguish two of the six numbered steps. In the third, zoom in on the cell to compare the organelles and folded DNA.
 
-**Enlarging the title.** The bottom row shows the same four characters at the same magnification. The redrawn text has sharper edges. Letter shapes may differ slightly because the app uses the closest available font on your computer.
+<details>
+<summary>Two more comparisons · BRET diagrams and ADMET icons</summary>
 
-[See the prompt and walkthrough](docs/image-first.en.md) · [Generate the sample PPTX in Colab](https://colab.research.google.com/github/TonnyRG/AI-Text-Sharpener/blob/main/examples/image-to-pptx.ipynb)
+| AI-built PPTX | AI-generated image |
+| --- | --- |
+| [<img src="docs/images/workflow/bret-direct.png" width="480" alt="Native shapes and labels in two BRET diagrams">](docs/images/workflow/bret-direct.png) | [<img src="docs/images/workflow/bret-image.png" width="480" alt="Illustrated BRET diagrams with glowing markers">](docs/images/workflow/bret-image.png) |
+| [<img src="docs/images/workflow/admet-direct.png" width="480" alt="Five initials for ADMET properties">](docs/images/workflow/admet-direct.png) | [<img src="docs/images/workflow/admet-image.png" width="480" alt="ADMET initials paired with individual icons">](docs/images/workflow/admet-image.png) |
+
+</details>
+
+For rearranging arrows or changing a diagram in PowerPoint, the left-hand slides are easier to edit. To keep the artwork on the right and revise the wording, use AI Text Sharpener to redraw the text.
+
+## Automatic export and manual editing
+
+Import the [DNA cover from the third pair](docs/images/dna-cover.png) into AI Text Sharpener, choose **识别本页** and export a PPTX with **可编辑文字**. This slide produced **10 editable text boxes**. The left column shows the untouched export. The right column shows a separately reviewed version of the same source image.
+
+| Automatic export | After manual editing |
+| --- | --- |
+| [<img src="docs/images/workflow/automatic.png" width="480" alt="Unedited export with different weights across the Chinese title">](docs/images/workflow/automatic.png) | [<img src="docs/images/workflow/reviewed.png" width="480" alt="Reviewed cover with consistent headings and a manually typeset ¹H NMR label">](docs/images/workflow/reviewed.png) |
+| [<img src="docs/images/workflow/automatic-english.png" width="480" alt="The two lines use Montserrat and Calibri">](docs/images/workflow/automatic-english.png) | [<img src="docs/images/workflow/reviewed-english.png" width="480" alt="Both lines now use Open Sans">](docs/images/workflow/reviewed-english.png) |
+
+The close-ups show the two lines of the English title. Automatic matching chose Montserrat for the first line and Calibri for the second. The presenter used Open Sans for both lines and adjusted the type size and spacing.
+
+The presenter also matched the weight across all three lines of the Chinese title and shortened a phrase in the body text to “¹H NMR”.
+
+### How does the text look when enlarged?
+
+| Original image, enlarged | Automatic export, enlarged |
+| --- | --- |
+| [<img src="docs/images/workflow/source-zoom.png" width="480" alt="Soft edges in the original title">](docs/images/workflow/source-zoom.png) | [<img src="docs/images/workflow/automatic-zoom.png" width="480" alt="The same characters in the automatic export at the same magnification">](docs/images/workflow/automatic-zoom.png) |
+
+Both close-ups show the same area of the title at the same magnification. The automatic export has sharper edges, though the letter shapes and positions still differ slightly from the original.
+
+[Image prompt and walkthrough](docs/image-first.en.md) · [Manual editing examples](docs/examples.md) · [Try changing the course label in Colab](https://colab.research.google.com/github/TonnyRG/AI-Text-Sharpener/blob/main/examples/image-to-pptx.ipynb)
 
 ## What can you edit?
 

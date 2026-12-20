@@ -1,4 +1,8 @@
-本次更新了[项目介绍](https://github.com/TonnyRG/AI-Text-Sharpener#readme)、[制作教程](https://github.com/TonnyRG/AI-Text-Sharpener/blob/main/docs/image-first.md)和[使用手册](https://github.com/TonnyRG/AI-Text-Sharpener/blob/main/docs/guide.md)。软件功能没有变化，**已安装 0.5.0 的用户无需重新下载**。
+[项目首页](https://github.com/TonnyRG/AI-Text-Sharpener#readme)展示了五组对照，包括受体示意图、技术路线、DNA 封面、BRET 双栏图解和 ADMET 图标。每组都可以并排查看 AI 直接制作的 PPT 和生图模型生成的整页图片。
+
+DNA 封面还展示了自动导出和人工润色的差别。两行英文标题的放大图可以看出字体和字重的变化。[查看操作步骤](https://github.com/TonnyRG/AI-Text-Sharpener/blob/main/docs/image-first.md)
+
+本次仅更新示例和文档，**已安装 0.5.0 的用户无需重新下载**。
 
 ### 首次使用
 

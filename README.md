@@ -8,20 +8,52 @@
 
 AI Text Sharpener 旨在解决这一问题。通过文字识别、字体匹配和背景修复，将图片中的文字重新绘制为可编辑的 PowerPoint 文本框，同时尽可能保留原有的版式和视觉风格。
 
-## 处理前后对比
+## 同一页内容，两种制作方式
 
-下图是一张用生图模型制作的文献汇报封面。原图中，课程名、论文标题和右侧的细胞插图都在同一张 PNG 里。经 AI Text Sharpener 处理后，导出的幻灯片包含 **10 个可编辑的文本框**。
+右栏选自用生图模型制作的汇报。左栏由 AI 参照右栏的内容和布局，用 PptxGenJS 直接生成 PPT。左栏的插图只用了 PowerPoint 自带的形状，文字和图形都能单独编辑。
 
-| 原图 | 导出的 PPTX |
+| AI 直接制作 PPT | AI 整页生图 |
 | --- | --- |
-| [<img src="docs/images/dna-cover.png" width="480" alt="原始封面，左上角是现代分析测试技术">](docs/images/dna-cover.png) | [<img src="docs/images/workflow/redrawn.png" width="480" alt="导出后的封面，左上角已改为文献精读">](docs/images/workflow/redrawn.png) |
-| [![原图标题中的形成受限，放大后笔画边缘模糊](docs/images/workflow/source-zoom.png)](docs/images/workflow/source-zoom.png) | [![导出后的同一处标题，笔画边缘清晰](docs/images/workflow/redrawn-zoom.png)](docs/images/workflow/redrawn-zoom.png) |
+| [<img src="docs/images/workflow/receptor-direct.png" width="480" alt="受体示意图用椭圆、矩形和箭头表示分子间的关系">](docs/images/workflow/receptor-direct.png) | [<img src="docs/images/workflow/receptor-image.png" width="480" alt="整页生图展示配体、跨膜受体和膜下蛋白的不同形态">](docs/images/workflow/receptor-image.png) |
+| [<img src="docs/images/workflow/route-direct.png" width="480" alt="技术路线用编号和箭头串起六个步骤">](docs/images/workflow/route-direct.png) | [<img src="docs/images/workflow/route-image.png" width="480" alt="技术路线中每一步都有对应的图标">](docs/images/workflow/route-image.png) |
+| [<img src="docs/images/workflow/native.png" width="480" alt="用圆形和线条绘制细胞与折叠的 DNA">](docs/images/workflow/native.png) | [<img src="docs/images/dna-cover.png" width="480" alt="细胞插图中可以看到细胞膜、细胞器和折叠的 DNA">](docs/images/dna-cover.png) |
 
-**文字编辑**　示例中，左上角的课程名由「现代分析测试技术」改为「文献精读」。论文标题、英文原题和出处也可以分别修改，无需重新生成插图。
+技术路线图里的六个步骤，两边都能排得整齐。区别在于，左图要读到下方的文字才知道第 3 步和第 5 步分别做什么，右图的漏斗和放大镜则直接提示了「特征选择」和「验证集择优」。两张封面上，差异更明显的是蛋白质的形态和细胞内部的细节。
 
-**放大效果**　下排是标题中「形成受限」四个字在相同放大倍数下的对比。重绘后，笔画边缘更清晰。由于程序从本机已安装的字体中选择最接近的一款，字形与原图可能略有差别。
+<details>
+<summary>再看两组对照 · BRET 双栏图解和 ADMET 五组图标</summary>
 
-[查看封面的制作过程和生图提示词](docs/image-first.md) · [用 Colab 生成示例 PPTX](https://colab.research.google.com/github/TonnyRG/AI-Text-Sharpener/blob/main/examples/image-to-pptx.ipynb)
+| AI 直接制作 PPT | AI 整页生图 |
+| --- | --- |
+| [<img src="docs/images/workflow/bret-direct.png" width="480" alt="用几何形状表示两种 BRET 检测中的标签位置">](docs/images/workflow/bret-direct.png) | [<img src="docs/images/workflow/bret-image.png" width="480" alt="用分子插图和发光标记展示两种 BRET 检测">](docs/images/workflow/bret-image.png) |
+| [<img src="docs/images/workflow/admet-direct.png" width="480" alt="用五个首字母表示 ADMET 的五项性质">](docs/images/workflow/admet-direct.png) | [<img src="docs/images/workflow/admet-image.png" width="480" alt="五个首字母分别配有对应图标">](docs/images/workflow/admet-image.png) |
+
+</details>
+
+如果需要在 PowerPoint 里移动箭头或改画流程，左栏更方便。如果想保留右栏的插图，只改标题和正文，可以先用 AI Text Sharpener 重绘文字。
+
+## 从自动重绘到人工润色
+
+将第三组右侧的 [DNA 封面](docs/images/dna-cover.png)导入 AI Text Sharpener，选择「识别本页」，再以「可编辑文字」导出 PPTX。这一页生成了 **10 个可编辑的文本框**。下图展示了未经调整的导出结果，以及同一张原图经过人工校对和排版后的版本。
+
+| 自动重绘后 | 人工润色后 |
+| --- | --- |
+| [<img src="docs/images/workflow/automatic.png" width="480" alt="未经人工调整的 PPTX，三行中文标题的字重不完全一致">](docs/images/workflow/automatic.png) | [<img src="docs/images/workflow/reviewed.png" width="480" alt="人工润色后导出的同一页，标题和英文排版已统一，正文改用 ¹H NMR">](docs/images/workflow/reviewed.png) |
+| [<img src="docs/images/workflow/automatic-english.png" width="480" alt="自动重绘的两行英文分别使用 Montserrat 和 Calibri">](docs/images/workflow/automatic-english.png) | [<img src="docs/images/workflow/reviewed-english.png" width="480" alt="人工统一为 Open Sans 后的两行英文">](docs/images/workflow/reviewed-english.png) |
+
+下排放大了两行英文标题。自动匹配时，第一行使用 Montserrat，第二行使用 Calibri，字形和粗细不一致。人工润色后，两行统一使用 Open Sans，并调整了字号和字距。
+
+人工版还统一了三行中文标题的字重，将正文中的「研究者用一维氢谱」改为「¹H NMR」。
+
+### 放大后，文字有多清晰？
+
+| 原图放大 | 自动重绘后放大 |
+| --- | --- |
+| [<img src="docs/images/workflow/source-zoom.png" width="480" alt="原图标题中「形成受限」的笔画边缘">](docs/images/workflow/source-zoom.png) | [<img src="docs/images/workflow/automatic-zoom.png" width="480" alt="自动导出后相同位置的四个字，笔画清晰且字形略有变化">](docs/images/workflow/automatic-zoom.png) |
+
+两图取自标题的同一位置，放大倍数相同。自动重绘后，笔画边缘更清晰，但字体和位置仍与原图略有差别。
+
+[查看生图提示词和操作步骤](docs/image-first.md) · [查看人工校对过程](docs/examples.md) · [在 Colab 试改课程名](https://colab.research.google.com/github/TonnyRG/AI-Text-Sharpener/blob/main/examples/image-to-pptx.ipynb)
 
 ## 哪些内容可以编辑？
 

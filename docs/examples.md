@@ -8,11 +8,15 @@ These examples come from three presentations reviewed by hand. Green boxes mark 
 
 ## 中英混排与上标 · Bilingual cover
 
-[首页示例](../README.md)修改了封面的课程名。这里使用[同一张原图](images/dna-cover.png)，将正文中的「研究者用一维氢谱」改为「¹H NMR」。原来的中文短语较长，替换后需要重新检查这一行的字距和对齐位置。右侧插图无需改动。
+[首页的人工润色版](../README.md)来自下图的工作区。自动重绘时，三行中文标题的字号和字重略有差异，两行英文也使用了不同的字体。校对时，中文标题统一为思源黑体 Bold，英文标题统一为 Open Sans Semibold，并将各行左边缘对齐。
 
-The [README example](../README.en.md) changes the course name. This edit replaces a longer Chinese phrase with “¹H NMR” in the body text. The shorter wording leaves more space on the line, so check the spacing and alignment after the edit.
+The [manually edited cover](../README.en.md) came from the project shown below. The presenter aligned the text on the left and used Source Han Sans Bold for all three lines of the Chinese heading and Open Sans Semibold for both lines of the English title.
 
 ![校对后的 DNA i-motif 文献汇报封面](images/dna-reviewed.png)
+
+除了调整排版，汇报者还将[原图](images/dna-cover.png)中的「研究者用一维氢谱」改为「¹H NMR」，并重新调整了字距。下图展示这处改写的前后对比。
+
+The presenter also shortened “研究者用一维氢谱” to “¹H NMR” and adjusted the spacing. The crops below show that manual edit.
 
 | 原图 · Original | 手动改字 · Edited |
 | --- | --- |

@@ -10,7 +10,7 @@ An image generator can compose the entire cover in one pass. The text then becom
 | --- | --- |
 | [<img src="images/workflow/native.png" width="480" alt="A cell built from PowerPoint shapes">](images/workflow/native.png) | [<img src="images/dna-cover.png" width="480" alt="A bilingual cover with a detailed cell illustration">](images/dna-cover.png) |
 
-These are two ways of making the cover. The left slide uses PptxGenJS to reproduce the wording, colors and layout of the image on the right. The steps below use the right image.
+These are two ways of making the cover. AI wrote PptxGenJS code to create the slide on the left using the wording, colors and layout of the image on the right. The steps below use the right image.
 
 If you already have an image, PDF or image-based PPTX, [skip to step 3](#studio).
 
@@ -61,13 +61,17 @@ For slides with experimental data, leave space for the original plots and insert
 3. Hold the comparison button next to **重绘** to see the original image. Release it to review your changes. Check author names, accents, temperatures and the DOI against the paper.
 4. Use **框选识别** to scan a missed line. To keep a label inside the illustration unchanged, select its box and choose **保留原图**.
 
-The screenshot shows a different edit to the same cover. The course name is unchanged, and “¹H NMR” replaces a phrase in the body text.
+### Match the styles of related lines
+
+In the [automatic export](../README.en.md), Studio chose Montserrat for the first line of the English title and Calibri for the second. Shift-click both boxes and use **批量字体与样式** to set the same font, size and spacing. To copy just the size and spacing from one line, check only those two properties under **统一属性**.
+
+The screenshot shows the presenter’s earlier project. The Chinese title uses Source Han Sans Bold and the English title uses Open Sans Semibold. This version keeps the original course name and uses “¹H NMR” in the body text.
 
 [![Green text boxes on the left, intact artwork on the right](images/dna-reviewed.png)](examples.md)
 
 ## 4. Export and check the PPTX
 
-Choose **导出 → 当前页 → PPTX → 可编辑文字**. Open the new file in PowerPoint and confirm that you can edit the course label independently. The green outlines only appear in Studio.
+Choose **导出 → 当前页 → PPTX → 可编辑文字**. Open the new file in PowerPoint and confirm that you can edit the course label or English title independently. The green outlines only appear in Studio.
 
 If the label remains part of the picture, check whether **保留原图** is active for that region. If the letters stay sharp but you cannot type over them, check whether you exported outlines (**矢量轮廓**). Return to the project and export again with editable text (**可编辑文字**).
 
@@ -80,10 +84,16 @@ For a consistent look, reuse the palette and illustration style across slides. S
 3. Open **集中复核** to inspect overlaps, text outside the slide and uncertain readings. Check the important numbers on every page.
 4. Choose **导出 → 全部页面 → PPTX → 可编辑文字** to save the entire deck.
 
-## How the README close-ups were made
+## How the README images were made
 
-Both slides started with the same 3200 × 1800 PNG. One PPTX contained the image directly. The other came from running the [sample code](../examples/image-to-pptx.ipynb) locally and changing the course label. It contained 10 editable text boxes. The comparison uses four characters from the title, which remained identical in wording.
+The automatic and manually edited versions use the same 3200 × 1800 PNG. The automatic example was scanned and exported in Studio 0.5.0 with no manual corrections. The reviewed example came from the presenter’s earlier project. Both files were exported with editable text and contain 10 text boxes each.
 
-Both slides were exported to PDF with lossless image compression in LibreOffice Impress. The same area was rendered at 600 dpi without extra sharpening. Fonts and layout can vary across computers.
+The English close-ups compare these two exports. The Chinese title close-ups compare a slide containing the original PNG with the automatic export. LibreOffice Impress exported each file to PDF with lossless image compression. Matching regions were rendered at 216 dpi for the English title and 600 dpi for the Chinese title, without additional sharpening.
+
+### A separate example of changing the course name
+
+The [Colab notebook](../examples/image-to-pptx.ipynb) demonstrates the course name edit in step 3. This earlier local run of the sample code shows “文献精读” at the top left. It is a separate export from the two shown in the README.
+
+[![The course name changed to 文献精读](images/workflow/redrawn.png)](images/workflow/redrawn.png)
 
 [More examples](examples.md) · [Studio manual in Chinese](guide.md)
