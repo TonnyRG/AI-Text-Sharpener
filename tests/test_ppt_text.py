@@ -334,3 +334,28 @@ def test_libreoffice_inline_subscript_has_no_overlap_with_neighbouring_text(tmp_
     assert float(sub['yMin'])>float(normal['yMin'])
     ratio=(float(sub['yMax'])-float(sub['yMin']))/(float(normal['yMax'])-float(normal['yMin']))
     assert .5<ratio<.8,ratio
+
+
+def test_replacement_face_spacing_offsets_advance_drift(monkeypatch):
+    from ai_text_sharpener import ppt_text
+    monkeypatch.setattr(ppt_text, 'editable_weight', lambda *args: 'heavy')
+    def measure(fid, text, *args):
+        return dict(cluster_count=len(text), advance=90 if fid == 'regular' else 94)
+    monkeypatch.setattr(ppt_text, '_text_layout', measure)
+    style = dict(font_id='regular', font_size=40, letter_spacing=2, stroke_width=1)
+    value, _, fid, spacing = next(ppt_text._office_runs('ABCDE', [style]*5))
+    assert (value, fid) == ('ABCDE', 'heavy')
+    assert spacing == 1 and style['letter_spacing'] == 2
+
+
+def test_office_font_readback_and_explicit_run_sizes(tmp_path):
+    from ai_text_sharpener.ppt_text import editable_summary
+    r = region('editable', font_size=37)
+    store, project = project_at(tmp_path, [r])
+    project['pages'] = project['pages'][:1]
+    output = export_pages(store.directory(project['id']), project, text_mode='editable')
+    doc = Presentation(output)
+    assert editable_summary(output) == dict(textboxes=1, fonts=[font_info(r['font_id'])['family']])
+    box = textboxes(doc.slides[0])[0]
+    assert box.element.xpath('.//a:buNone')
+    assert box.element.xpath('.//a:rPr/@sz') == [str(round(37*doc.slide_width/800/127))]

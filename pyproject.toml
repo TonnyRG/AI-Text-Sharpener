@@ -1,6 +1,6 @@
 [project]
 name = "ai-text-sharpener"
-version = "0.4.0"
+version = "0.5.0"
 description = "Convert screenshots and AI-generated slides to editable PowerPoint text boxes with local OCR and font matching"
 keywords = ["ocr", "image-to-pptx", "powerpoint", "font-matching", "rapidocr", "svg"]
 requires-python = ">=3.11"
@@ -13,6 +13,7 @@ dependencies = [
     "resvg-py>=0.1.0",
     "click>=8.1.0",
     "fonttools>=4.50",
+    "pypdfium2>=5.15.2,<6",
     "python-pptx>=0.6.21",
     "uharfbuzz>=0.40",
     "rapidocr>=3.9,<4",

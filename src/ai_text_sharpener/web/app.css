@@ -460,3 +460,7 @@ kbd{font:12px system-ui,sans-serif;background:#f5f7fa;border:1px solid var(--lin
   .topbar .batchbar .ui-icon{display:none}
   .topbar button,#manageWorkspacesBtn{padding:4px}
 }
+#savedFonts{margin-top:12px;font-size:13px;overflow-wrap:anywhere}
+#savedFonts summary{cursor:pointer}
+#savedFontNames{max-height:9em;overflow:auto}
+#exportDialog>.dialog-actions{flex-wrap:wrap}

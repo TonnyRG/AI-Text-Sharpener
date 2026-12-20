@@ -38,14 +38,39 @@
       .map(o=>[o.id,o.x,o.y,o.font_size,o.text,o.latex,...(o.rotation?[o.rotation]:[])]);
     return JSON.stringify([keys.map(k=>r[k]??null),reasons(page,r),others]);
   }
-  function pending(page,r){return reasons(page,r).length>0&&r.reviewed_signature!==signature(page,r);}
+  function pending(page,r,hints=reasons(page,r)){
+    return hints.length>0&&(!r.reviewed_signature||r.reviewed_signature!==signature(page,r));
+  }
+  function category(hint){
+    if(/相碰|超出/.test(hint))return 'layout';
+    if(/识别|公式/.test(hint))return 'ocr';
+    return 'style';
+  }
   function collect(project){
-    return (project?.pages||[]).flatMap((page,pageIndex)=>page.regions.filter(r=>pending(page,r)).map(region=>({page,pageIndex,region,reasons:reasons(page,region)})));
+    const items=[];
+    for(const [pageIndex,page] of (project?.pages||[]).entries()){
+      for(const region of page.regions){
+        const hints=reasons(page,region);
+        if(pending(page,region,hints))items.push({page,pageIndex,region,reasons:hints});
+      }
+    }
+    return items;
+  }
+  function filtered(items,pageId,filter){
+    return items.filter(item=>(!pageId||item.page.id===pageId)&&
+      (filter==='all'||item.reasons.some(hint=>category(hint)===filter)));
+  }
+  function priority(item){
+    const types=item.reasons.map(category);
+    return types.includes('layout')?0:types.includes('ocr')?1:2;
+  }
+  function queue(project,pageId,filter){
+    return filtered(collect(project),pageId,filter).sort((a,b)=>priority(a)-priority(b)||a.pageIndex-b.pageIndex);
   }
   function preserve(r){r.enabled=false;r.preserve_original=true;r.type_review_dismissed=true;delete r.reviewed_signature;}
   function preservable(page,regions){
     return regions.filter(r=>!r.locked&&(r.enabled||!r.preserve_original||pending(page,r)));
   }
-  const api={reasons,signature,pending,collect,preserve,preservable};
+  const api={reasons,signature,pending,collect,queue,preserve,preservable};
   if(typeof module==='object'&&module.exports)module.exports=api;else root.RegionReview=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

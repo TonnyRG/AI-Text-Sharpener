@@ -27,6 +27,8 @@ import numpy as np
 import resvg_py
 from PIL import Image, ImageFilter
 
+from . import __version__
+from .corrections import capture, export_samples
 from .area_scan import conflicts, rescan_area, scan_target
 from .retouch import validate_strokes
 from .colors import recover_colors
@@ -246,15 +248,17 @@ class Studio:
                 if payload.get('text_mode', 'outlines') not in {'outlines', 'editable'}:
                     raise ValueError('无效的 PPT 文字方式。')
                 if (payload.get("scope", "all") not in {"all", "current"}
-                        or payload.get("format", "pptx") not in {"pptx", "svg", "png", "json"}):
+                        or payload.get("format", "pptx") not in {"pptx", "svg", "png", "json", "samples"}):
                     raise ValueError("无效的导出范围或格式。")
                 if payload.get("scope") == "current" and page is None:
                     raise ValueError("页面不存在。")
                 fmt, scope = payload.get("format", "pptx"), payload.get("scope", "all")
                 if fmt == "json" and scope != "all":
                     raise ValueError("编辑数据备份必须包含全部页面。")
+                if fmt == "samples" and "destination" not in payload:
+                    raise ValueError("请指定校正样本的本地保存位置。")
                 if "destination" in payload:
-                    extension = "zip" if scope == "all" and fmt in {"svg", "png"} else fmt
+                    extension = "zip" if fmt == "samples" or (scope == "all" and fmt in {"svg", "png"}) else fmt
                     payload["_destination"] = export_destination(payload["destination"], extension, self.store.root)
             if not isinstance(payload.get("reset", False), bool):
                 raise ValueError("重新识别参数必须为布尔值。")
@@ -379,10 +383,25 @@ class Studio:
                 region.update(fit_formula(image, region))
             if kind == "export":
                 scope, format = payload.get("scope", "all"), payload.get("format", "pptx")
+                exported = project["pages"] if scope == "all" else [page]
+                if format == "samples":
+                    # Never publish sensitive samples under /asset or leave a ZIP in the project.
+                    with tempfile.TemporaryDirectory(dir=directory) as temp:
+                        target = Path(temp) / "samples.zip"
+                        offset = project["pages"].index(page) if scope == "current" else 0
+                        count = export_samples(directory, exported, target, progress, page_offset=offset)
+                        saved_path = save_export(target, payload["_destination"], progress)
+                    with self.lock:
+                        self.job.update(active=False, status="done", progress=100, samples=count,
+                                        saved_path=str(saved_path), saved_directory=str(saved_path.parent),
+                                        message=f"已导出 {count} 处校正样本。")
+                    return
                 target = export_pages(directory, project, scope=scope, format=format,
                                       page_id=payload.get("page_id"), progress=progress,
                                       text_mode=payload.get('text_mode', 'outlines'))
-                exported = project["pages"] if scope == "all" else [page]
+                if format == "pptx" and payload.get("text_mode") == "editable":
+                    from .ppt_text import editable_summary
+                    self.job["editable"] = editable_summary(target)
                 for item in exported if format != "json" else []:
                     item["render_revision"] = project["revision"] + 1
                 if payload["_destination"]:
@@ -421,6 +440,7 @@ class Studio:
             image = np.asarray(source.convert("RGB"))
         regions, detected = rescan_area(detect_regions, image, page, payload, progress)
         self._fit_regions(image, [r for r in detected if r["enabled"]], page["name"], progress, strict=True)
+        capture(detected)
         if page["status"] != "review" and not page.get("pending_rescan"):
             page["status"] = "partial"
         page["regions"] = regions
@@ -504,6 +524,8 @@ class Studio:
             normalize_page(image, page['regions'])
             progress('校正文字对齐…', 92)
             align_page(image, page['regions'])
+        if analyze:
+            capture(candidates)
         if not page["regions"]:
             self.job["warnings"].append(f"{page['name']}：未检测到文字，原图已保留。")
         if analyze or page["status"] != "partial":
@@ -545,8 +567,10 @@ class Handler(BaseHTTPRequestHandler):
                         "canvas-geometry.js": "text/javascript; charset=utf-8", "review.js": "text/javascript; charset=utf-8", "color-runs.js": "text/javascript; charset=utf-8",
                         "text-styles.js": "text/javascript; charset=utf-8", "batch-style.js": "text/javascript; charset=utf-8", "page-order.js": "text/javascript; charset=utf-8", "app.css": "text/css; charset=utf-8", "icon.svg": "image/svg+xml"}[name]
                 self.send_data((WEB / name).read_bytes(), mime)
+            elif url.path == "/api/health":
+                self.send_data({"app": "ai-text-sharpener"})
             elif url.path == "/api/boot":
-                self.send_data({"token": self.app.token, "version": "0.4.0", "projects": self.app.store.listing(),
+                self.send_data({"token": self.app.token, "version": __version__, "projects": self.app.store.listing(),
                                 "fonts": [{k: v for k, v in f.items() if k not in {"path", "index"}} for f in font_catalog().values()],
                                 "data_dir": str(self.app.store.root), "formula_detection": False,
                                 "export_directory": default_export_directory(self.app.store.root)})
@@ -592,8 +616,13 @@ class Handler(BaseHTTPRequestHandler):
                     images = image_inputs(raw, filename)
                     if project is None:
                         project = self.app.store.create(Path(filename).stem)
-                    self.send_data(self.app.store.add_images(project, images,
-                        after_page_id=query.get('after_page', [None])[0]))
+                    try:
+                        self.app.store.add_images(project, images, after_page_id=query.get('after_page', [None])[0])
+                    except Exception:
+                        if not existing:
+                            shutil.rmtree(self.app.store.directory(project["id"]), ignore_errors=True)
+                        raise
+                    self.send_data(project)
                 return
             data = json.loads(raw)
             if path == "/api/workspaces":
@@ -695,13 +724,36 @@ def create_server(root=None, port=8766):
     return server
 
 
+def existing_studio(port):
+    """Probe only loopback. Don't follow redirects or use the system proxy."""
+    from http.client import HTTPConnection, HTTPException
+    conn = HTTPConnection("127.0.0.1", port, timeout=2)
+    try:
+        conn.request("GET", "/api/health")
+        response = conn.getresponse()
+        return response.status == 200 and json.loads(response.read(128)) == {"app": "ai-text-sharpener"}
+    except (OSError, ValueError, HTTPException):
+        return False
+    finally:
+        conn.close()
+
+
 def main():
     parser = argparse.ArgumentParser(description="AI Text Sharpener Studio · 本地文字重绘")
     parser.add_argument("--port", type=int, default=8766)
     parser.add_argument("--data-dir", type=Path)
     parser.add_argument("--no-open", action="store_true")
+    parser.add_argument("--reuse", action="store_true", help="重复启动时打开已运行的 Studio")
     args = parser.parse_args()
-    server = create_server(args.data_dir, args.port)
+    try:
+        server = create_server(args.data_dir, args.port)
+    except OSError as exc:
+        if not args.reuse or args.data_dir is not None or args.no_open:
+            raise
+        if existing_studio(args.port):
+            webbrowser.open(f"http://127.0.0.1:{args.port}")
+            return
+        raise SystemExit(f"无法监听端口 {args.port}，请关闭占用该端口的程序后重试。{exc}") from exc
     url = f"http://127.0.0.1:{server.server_port}"
     print(f"AI Text Sharpener Studio: {url}", flush=True)
     print(f"Projects: {server.app.store.root}", flush=True)

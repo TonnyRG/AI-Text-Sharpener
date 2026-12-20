@@ -9,9 +9,10 @@ import threading
 import urllib.request
 
 from pptx import Presentation
+from PIL import Image
 
 from ai_text_sharpener.formula import formula_layout
-from ai_text_sharpener.studio import create_server
+from ai_text_sharpener.studio import create_server, existing_studio
 
 
 def exercise(root, source):
@@ -42,6 +43,12 @@ def exercise(root, source):
             assert b"app.js" in page.read()
         boot = request("boot")
         assert boot["fonts"]
+        assert existing_studio(server.server_port)
+        pdf = io.BytesIO()
+        Image.new("RGB", (160, 90), "white").save(pdf, "PDF", save_all=True,
+            append_images=[Image.new("RGB", (90, 160), "blue")])
+        imported = request("import", pdf.getvalue(), **{"X-Filename": "poster.pdf"})
+        assert [(p["width"], p["height"]) for p in imported["pages"]] == [(3200, 1800), (1800, 3200)]
         places = request("folders/locations", {})
         if os.name == "nt":
             assert places["volumes"] and places["root"].endswith(":\\")
@@ -68,6 +75,11 @@ def exercise(root, source):
         assert saved.parent == Path(job["saved_directory"])
         texts = [s.text for s in Presentation(saved).slides[0].shapes if s.has_text_frame]
         assert "Editable NMR" in texts, texts
+        assert job["editable"]["textboxes"] == len([t for t in texts if t])
+        assert job["editable"]["fonts"]
+        _, samples = run(project, "export", format="samples", destination=dict(
+            directory=export["path"], filename="samples.zip"))
+        assert samples["samples"] >= 1 and Path(samples["saved_path"]).is_file()
         print(f"Fonts: {len(boot['fonts'])}, OCR regions: {len(regions)}, native boxes: {len(texts)}")
     finally:
         server.shutdown()

@@ -34,3 +34,16 @@ test('batch preservation protects disabled source boxes and dismisses uncertain 
   assert.equal(a.preserve_original,true);assert.equal(R.pending(p,b),false);
   assert.deepEqual(R.preservable(p,[a,b]),[]);
 });
+
+test('filtered batch review prioritizes collisions and scopes preservation to visible rows',()=>{
+ const uncertain={...region(),confidence:.81};
+ const cramped={...region(),id:'b',letter_spacing:-3};
+ const p1={...page([uncertain]),id:'p1'},p2={...page([cramped]),id:'p2'};
+ const mixed={...region(),id:'c',x:-9,confidence:.75};
+ const p3={...page([mixed]),id:'p3'},project={pages:[p1,p2,p3]};
+ assert.deepEqual(R.queue(project,null,'all').map(i=>i.region.id),['c','a','b']);
+ assert.deepEqual(R.queue(project,null,'ocr').map(i=>i.region.id),['c','a']);
+ assert.deepEqual(R.queue(project,'p2','style').map(i=>i.region.id),['b']);
+ assert.equal(R.queue(project,'p1','style').length,0);
+ assert.equal(R.queue(project,'p3','layout').length,1);
+});

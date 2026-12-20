@@ -109,3 +109,31 @@ def test_weight_matching_preserves_both_regular_and_bold(faces, style, blur):
     assert result['font_id'] == faces[style]
     assert result['score'] > .8
     assert result['font_size'].is_integer() and result['letter_spacing'].is_integer()
+
+
+@pytest.mark.parametrize('style', ['Regular', 'Bold'])
+def test_high_resolution_long_title_refined_in_source_pixels(faces, style):
+    from ai_text_sharpener.typography import render_mask
+    import cv2
+    text = 'Title 100% 6,738'
+    mask, _ = render_mask(faces[style], text, 144, 2)
+    blurred = cv2.GaussianBlur(np.pad(mask, 12), (0, 0), 1.4)
+    image = np.repeat((255-230*blurred)[:, :, None], 3, axis=2).astype('uint8')
+    region = dict(text=text, enabled=True, bbox=[4, 4, image.shape[1]-8, image.shape[0]-8])
+    fit = fit_region(image, region, [faces['Regular'], faces['Bold']])
+    assert fit['font_id'] == faces[style]
+    assert abs(fit['font_size'] - 144) <= 1
+    assert abs(fit['letter_spacing'] - 2) <= 1
+    assert abs(fit['x'] - 12) <= 1 and abs(fit['y'] - 12) <= 1
+    assert fit['alternatives'][0]['score'] == fit['score']
+
+
+def test_sparse_clipped_descenders_do_not_extend_dense_paragraph():
+    from ai_text_sharpener.fidelity import _single_line_mask
+    image = np.zeros((104, 1380), dtype=np.uint8)
+    image[22:85, 22:1350:4] = 255
+    image[:13, 50:90] = 255
+    image[89:94, 350:352] = 255  # Detached but interior punctuation.
+    result = _single_line_mask(image)
+    assert not result[:13].any()
+    assert np.array_equal(result[22:], image[22:])

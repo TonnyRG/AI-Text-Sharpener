@@ -21,7 +21,7 @@ import numpy as np
 import resvg_py
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from .ppt_raster import render_pptx_pages
+from .ppt_raster import RENDER_LONG_SIDE, render_pptx_pages
 from .geometry import normalize_style
 from .fidelity import erase_regions, automatic_fit_failure
 from .formula import formula_layout, overlaps
@@ -188,34 +188,49 @@ class StudioStore:
             if after_page_id not in ids:
                 raise ValueError('插入位置的页面不存在，请刷新后重试。')
             index = ids.index(after_page_id) + 1
-        added = []
-        for name, image in images:
-            source_pptx = image.info.get("source_pptx")
-            source_index = image.info.get("source_slide")
-            image = ImageOps.exif_transpose(image).convert("RGBA")
-            if image.width * image.height > MAX_PIXELS:
-                raise ValueError("单张图片不得超过 4000 万像素，请先缩小图片。")
-            flat = Image.new("RGBA", image.size, "white")
-            flat.alpha_composite(image)
-            page_id = uuid.uuid4().hex[:12]
-            flat.convert("RGB").save(self.directory(project["id"]) / f"{page_id}.png")
-            metadata = {}
-            if source_pptx is not None:
-                source_name = "source-" + hashlib.sha256(source_pptx).hexdigest() + ".pptx"
-                source_path = self.directory(project["id"]) / source_name
-                if not source_path.exists():
-                    source_path.write_bytes(source_pptx)
-                metadata = {"source_pptx": source_name, "source_slide": source_index}
-            added.append({**metadata,"id": page_id, "name": name[:160],
-                                     "width": image.width, "height": image.height,
-                                     "regions": [], "status": "new", "render_revision": -1})
-        project['pages'][index:index] = added
-        project["revision"] += 1
-        self.save(project)
+        added, created = [], []
+        try:
+            for name, image in images:
+                source_pptx = image.info.get("source_pptx")
+                source_index = image.info.get("source_slide")
+                image = ImageOps.exif_transpose(image).convert("RGBA")
+                if image.width * image.height > MAX_PIXELS:
+                    raise ValueError("单张图片不得超过 4000 万像素，请先缩小图片。")
+                flat = Image.new("RGBA", image.size, "white")
+                flat.alpha_composite(image)
+                page_id = uuid.uuid4().hex[:12]
+                path = self.directory(project["id"]) / f"{page_id}.png"
+                created.append(path)
+                flat.convert("RGB").save(path)
+                metadata = {}
+                if source_pptx is not None:
+                    source_name = "source-" + hashlib.sha256(source_pptx).hexdigest() + ".pptx"
+                    source_path = self.directory(project["id"]) / source_name
+                    if not source_path.exists():
+                        created.append(source_path)
+                        source_path.write_bytes(source_pptx)
+                    metadata = {"source_pptx": source_name, "source_slide": source_index}
+                added.append({**metadata,"id": page_id, "name": name[:160],
+                                         "width": image.width, "height": image.height,
+                                         "regions": [], "status": "new", "render_revision": -1})
+            if not added:
+                raise ValueError("文件没有可导入的页面。")
+            updated = dict(project, revision=project["revision"]+1,
+                           pages=project["pages"][:index]+added+project["pages"][index:])
+            self.save(updated)
+            project.update(updated)
+        except Exception:
+            # A corrupt later PDF page must not leave partial assets behind.
+            for path in created:
+                path.unlink(missing_ok=True)
+            raise
         return project
 
 
 def image_inputs(data: bytes, filename: str):
+    if filename.lower().endswith(".pdf"):
+        from .pdf_import import pdf_inputs
+        return pdf_inputs(data, RENDER_LONG_SIDE)
     if filename.lower().endswith(".pptx"):
         return extract_image_slides(data, render_complex=True)
     with Image.open(io.BytesIO(data)) as im:
@@ -525,8 +540,16 @@ def export_vector_pptx(directory: Path, project: dict, progress=None, *, filenam
         raise ValueError("项目没有页面。")
     presentation = Presentation()
     first = project["pages"][0]
-    presentation.slide_width = Inches(13.333)
-    presentation.slide_height = int(presentation.slide_width * first["height"] / first["width"])
+    # PowerPoint accepts 1–56 inches per edge. Preserve poster proportions
+    # whenever possible and letterbox only the extreme aspect ratios.
+    ratio = first["height"] / first["width"]
+    width_inches = 13.333
+    if width_inches * ratio > 56:
+        width_inches = max(1, 56 / ratio)
+    elif width_inches * ratio < 1:
+        width_inches = min(56, 1 / ratio)
+    presentation.slide_width = Inches(width_inches)
+    presentation.slide_height = max(Inches(1), min(Inches(56), int(presentation.slide_width * ratio)))
     for index, page in enumerate(project["pages"]):
         if progress:
             progress(f"导出第 {index+1}/{len(project['pages'])} 页", index / len(project["pages"]) * 95)

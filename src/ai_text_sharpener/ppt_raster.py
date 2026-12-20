@@ -50,7 +50,11 @@ def render_pptx_pages(data: bytes, page_count: int, pages: list[int]) -> dict[in
                     office = str(candidate)
                     break
     pdfinfo, raster = shutil.which("pdfinfo"), shutil.which("pdftoppm")
-    if not office or not pdfinfo or not raster:
+    # Portable Windows ships PDFium, avoiding a separate Poppler installation.
+    bundled = os.name == "nt"
+    if bundled and not office:
+        raise ValueError("此 PPT 需要 LibreOffice Impress。也可以另存为 PDF 后导入。")
+    if not bundled and (not office or not pdfinfo or not raster):
         raise ValueError("此 PPT 需要转换组件：请安装 LibreOffice Impress 和 Poppler 后重新导入。")
     with tempfile.TemporaryDirectory(prefix="sharpener-ppt-") as directory:
         root = Path(directory)
@@ -77,6 +81,9 @@ def render_pptx_pages(data: bytes, page_count: int, pages: list[int]) -> dict[in
               "--outdir", str(root), str(source)], timeout=180, env=env)
         if not pdf.is_file():
             raise ValueError("PPT 转换未生成页面，请检查文件是否损坏或受密码保护。")
+        if bundled:
+            from .pdf_import import pdf_pages
+            return dict(pdf_pages(pdf, RENDER_LONG_SIDE, selected=pages, expected_count=page_count))
         info = _run([pdfinfo, str(pdf)], timeout=30, env=env)
         count = re.search(rb"^Pages:\s+(\d+)\s*$", info.stdout, re.MULTILINE)
         if not count or int(count[1]) != page_count:

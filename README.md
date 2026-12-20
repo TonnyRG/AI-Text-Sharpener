@@ -36,7 +36,7 @@ AI Text Sharpener 识别图中的文字，匹配字体、字号和位置，再�
 
 ## 快速开始
 
-桌面版支持 PNG、JPG 和图片式 PPTX。中英文识别、字体匹配和背景修复都在本机完成，无需 API Key。上面的 Colab 示例在云端运行，选择「运行全部」即可下载示例 PPTX。私人文件请用桌面版。
+桌面版支持 PNG、JPG 和图片式 PPTX。0.5.0 起还可以拖入 PDF，或按 Ctrl+V 粘贴截图。中英文识别、字体匹配和背景修复都在本机完成，无需 API Key。上面的 Colab 示例在云端运行，选择「运行全部」即可下载示例 PPTX。私人文件请用桌面版。
 
 ### Windows 10 / 11 x64
 
@@ -44,7 +44,7 @@ AI Text Sharpener 识别图中的文字，匹配字体、字号和位置，再�
 
 ### Linux
 
-Studio 0.4.0 已在 Fedora 44 和 Python 3.12 上验证。以下命令适用于 Linux，需要 Git、Python 3.12（含 venv）、fontconfig、浏览器和中英文字体。首次安装需联网。
+以下命令适用于 Linux，需要 Git、Python 3.12（含 venv）、fontconfig、浏览器和中英文字体。首次安装需联网。
 
 ```bash
 git clone https://github.com/TonnyRG/AI-Text-Sharpener.git
@@ -58,9 +58,9 @@ python3.12 -m venv .venv
 
 打开 <http://127.0.0.1:8766>。
 
-1. 拖入图片或 PPTX，点 **识别本页** 或 **批量识别**。
+1. 拖入文件，点 **识别本页** 或 **批量识别**。
 2. 切换 **原图 / 重绘** 对照检查。选中文字框后，可以改字、调字体或拖动位置。
-3. 选 **导出 → PPTX → 可编辑文字**，保存后用 PowerPoint 打开。
+3. 选 **导出 → PPTX → 可编辑文字**，保存后可查看文本框数量和字体清单。
 
 [![在 Studio 里校对 DNA 数据表的标题和温度符号](docs/images/studio.png)](docs/examples.md)
 
@@ -77,7 +77,7 @@ python3.12 -m venv .venv
 
 - **文字**　水平排列的中英文效果较稳定。建议用「集中复核」检查错字、间距和位置。严重乱码、弯曲字或复杂纹理可能需要手动修正，也可对单个区域选择「保留原图」。
 - **公式**　复杂公式保留为轮廓。可安装可选组件，框选公式后输入 LaTeX。普通扫描不会自动识别公式。
-- **幻灯片**　纯图片页直接提取。含图表、形状等对象的复杂页面需要 LibreOffice Impress 和 Poppler，导入时会渲染为静态图片。导出不会恢复可编辑图表或动画。
+- **幻灯片**　纯图片页直接提取。含图表、形状等对象的复杂页面由 LibreOffice Impress 转为静态图片。Linux 和 Windows 0.4.0 还需要 Poppler。导出不会恢复可编辑图表或动画。
 
 [完整手册](docs/guide.md)涵盖桌面安装、局部识别、批量复核、公式、快捷键和项目备份。开发者可查看[贡献指南](CONTRIBUTING.md)和[旧版命令行工作流](docs/legacy-workflow.md)。
 

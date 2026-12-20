@@ -109,7 +109,7 @@ def editable_weight(font_id, text, size, stroke):
             continue
         face = font_info(candidate)
         if (face['italic'] != original['italic'] or face['width_class'] != original['width_class']
-                or not supports(candidate, text)):
+                or not supports(candidate, text) or not supports(candidate, sample)):
             continue
         candidate_score = difference(candidate)
         if candidate_score < score - .005:
@@ -229,6 +229,35 @@ def fit_native_label(native, layout):
                        letter_spacing=s['letter_spacing'] * factor) for s in styles]
 
 
+def _office_runs(text, styles):
+    """Coalesce styles and measure the actual face Office will use.
+
+    A heavier face can have wider advances, especially for Latin text. Distribute
+    the difference over the run so that it does not push following words away.
+    Leave custom justification and baseline scripts to their own layout code.
+    """
+    start = 0
+    while start < len(text):
+        end = start + 1
+        while end < len(text) and styles[end] == styles[start]:
+            end += 1
+        style = styles[start]
+        value = text[start:end]
+        original = style['font_id']
+        size = style['font_size']
+        fid = editable_weight(original, value, size, style['stroke_width'])
+        spacing = style['letter_spacing']
+        if fid != original and not style.get('baseline') and len(value) > 1:
+            before = _text_layout(original, value, size, 0, 0, ())
+            after = _text_layout(fid, value, size, 0, 0, ())
+            if before['cluster_count'] == after['cluster_count'] == len(value):
+                adjustment = (before['advance'] - after['advance']) / (len(value) - (end == len(text)))
+                if abs(adjustment) <= .08 * size:
+                    spacing += adjustment
+        yield value, style, fid, spacing
+        start = end
+
+
 def _textbox(slide, region, layout, piece, styles, left, top, scale, native=None):
     start, end = piece['start'], piece['end']
     text = native[0] if native else region['text'][start:end]
@@ -236,8 +265,9 @@ def _textbox(slide, region, layout, piece, styles, left, top, scale, native=None
         return
     part = piece['layout']
     chosen = native[1] if native else styles[start:end]
-    ascent = max(font_info(s['font_id'])['ascent'] * s['font_size'] for s in chosen)
-    descent = max(font_info(s['font_id'])['descent'] * s['font_size'] for s in chosen)
+    runs = list(_office_runs(text, chosen))
+    ascent = max(font_info(fid)['ascent'] * s['font_size'] for _, s, fid, _ in runs)
+    descent = max(font_info(fid)['descent'] * s['font_size'] for _, s, fid, _ in runs)
     # Studio coordinates refer to visible ink. Office frames start at the font
     # line box, so subtract the left side-bearing and align a shared baseline.
     x = region['x'] + piece['x'] - part['left']
@@ -268,23 +298,18 @@ def _textbox(slide, region, layout, piece, styles, left, top, scale, native=None
     paragraph.alignment = PP_ALIGN.LEFT
     paragraph.space_before = paragraph.space_after = 0
     paragraph._p.get_or_add_pPr().set('fontAlgn', 'base')
-    index = 0
-    while index < len(text):
-        stop = index + 1
-        while stop < len(text) and chosen[stop] == chosen[index]:
-            stop += 1
-        style = chosen[index]
-        font_id = editable_weight(style['font_id'], text[index:stop], style['font_size'], style['stroke_width'])
+    element('a:buNone', paragraph._p.get_or_add_pPr())
+    for value, style, font_id, spacing in runs:
         face = font_info(font_id)
         run = paragraph.add_run()
-        run.text = text[index:stop]
+        run.text = value
         font = run.font
         font.name = face['family']
-        font.size = max(1, round(style['font_size'] * scale))
+        font.size = max(100, min(400000, round(style['font_size'] * scale / 127))) * 127
         font.bold, font.italic = face['bold'], face['italic']
         font.color.rgb = RGBColor.from_string(style['color'].lstrip('#'))
         props = run._r.get_or_add_rPr()
-        props.set('spc', str(round(style['letter_spacing'] * scale / 127)))
+        props.set('spc', str(max(-400000, min(400000, round(spacing * scale / 127)))))
         props.set('kern', '0')
         props.set('lang', 'zh-CN')
         props.set('altLang', 'en-US')
@@ -300,7 +325,6 @@ def _textbox(slide, region, layout, piece, styles, left, top, scale, native=None
             element('a:srgbClr', fill, val=style['color'].lstrip('#'))
             element('a:round', line)
             props.insert(0, line)
-        index = stop
 
 
 def add_editable_page(slide, svg, page, left, top, width, height):
@@ -342,3 +366,27 @@ def add_editable_page(slide, svg, page, left, top, width, height):
     # Let the compositor decide visibility, fallback and paint order. In
     # particular, protected original crops must remain above moved text.
     add_vector_page(slide, svg, page, left, top, width, height, region_writer=write_region)
+
+
+def editable_summary(path):
+    """Read back actual DrawingML runs, including substitutions made for stroke weight."""
+    import zipfile
+    from xml.etree import ElementTree as ET
+
+    families = set()
+    count = 0
+    with zipfile.ZipFile(path) as archive:
+        for name in archive.namelist():
+            if not re.fullmatch(r'ppt/slides/slide\d+\.xml', name):
+                continue
+            slide = ET.fromstring(archive.read(name))
+            for box in slide.findall('.//{*}sp/{*}txBody'):
+                if not any(t.text for t in box.findall('.//{*}t')):
+                    continue
+                count += 1
+                for props in box.findall('.//{*}rPr'):
+                    for tag in ('latin', 'ea', 'cs'):
+                        face = props.find('{*}' + tag)
+                        if face is not None and face.get('typeface'):
+                            families.add(face.get('typeface'))
+    return {'textboxes': count, 'fonts': sorted(families)}

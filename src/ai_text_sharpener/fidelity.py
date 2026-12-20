@@ -36,8 +36,15 @@ def _single_line_mask(binary):
         if band[0] > 1 and band[-1] < len(binary) - 2:
             continue
         gap = max(main[0] - band[-1] - 1, band[0] - main[-1] - 1)
-        if (len(band) < height * .35 and gap >= max(3, height * .18)
-                and np.count_nonzero(binary[band]) < mass * .15):
+        area = np.count_nonzero(binary[band])
+        # In closely spaced paragraphs the previous line's descenders can
+        # touch the very first row. Only relax the gap for sparse, clipped
+        # fragments in long lines, not detached accents inside the crop.
+        sparse_tail = (height >= 24 and binary.shape[1] >= height * 8
+                       and (band[0] == 0 or band[-1] == len(binary) - 1)
+                       and area < mass * .035)
+        if (len(band) < height * .35 and gap >= max(3, height * (.12 if sparse_tail else .18))
+                and area < mass * .15):
             clean[band] = 0
     return clean
 
@@ -123,15 +130,17 @@ def crop_evidence(image: np.ndarray, bbox: list[float], *, single_line=False, si
             "ink_box": (ix, iy, iw, ih), "color": color}
 
 
-def _match(target: np.ndarray, candidate: np.ndarray):
+def _match(target: np.ndarray, candidate: np.ndarray, target_energy: float | None = None):
     # Compare softened masks at a common scale; final export stays sharp.
     if candidate.shape[0] > target.shape[0] or candidate.shape[1] > target.shape[1]:
         return 0.0, (0, 0)
-    t = cv2.GaussianBlur(target, (0, 0), 0.65)
+    if target_energy is None:
+        target = cv2.GaussianBlur(target, (0, 0), .65)
+        target_energy = float((target * target).sum())
     c = cv2.GaussianBlur(candidate, (0, 0), 0.65)
-    correlation = cv2.matchTemplate(t, c, cv2.TM_CCORR)
+    correlation = cv2.matchTemplate(target, c, cv2.TM_CCORR)
     _, best, _, loc = cv2.minMaxLoc(correlation)
-    score = 2 * best / (float((t * t).sum()) + float((c * c).sum()) + 1e-8)
+    score = 2 * best / (target_energy + float((c * c).sum()) + 1e-8)
     return float(np.clip(score, 0, 1)), loc
 
 
@@ -167,6 +176,71 @@ def fit_region_at_size(image: np.ndarray, region: dict, size: int) -> dict:
     return _fit_at_angle(image, region, [region['font_id']], fixed_size=size)
 
 
+def _refine_candidates(source, text, candidates, evidence, transform, pad, fixed_size):
+    """Recheck close faces at native resolution, including a blurred source.
+
+    Compare blurred versions of the same outlines before changing weight. Pad
+    the glyph on all sides so blur neither clips nor reflects the outer strokes.
+    Only the final few candidates pay this cost. Never resize the source crop.
+    """
+    if source.size > 1_500_000:
+        return candidates
+    target = cv2.GaussianBlur(source, (0, 0), .6)
+    energy = float((target * target).sum())
+    # Relative ink coverage (L1/L2) is independent of foreground contrast.
+    # Faint, blurred Regular text otherwise looks heavier after normalization.
+    norm = math.sqrt(max(energy, 1e-8))
+    ink = max(float(target.sum()) / norm, 1e-6)
+    width = evidence['ink_box'][2]
+    finalists = []
+    for rank, item in enumerate(candidates[:5]):
+        fid, size, spacing, stroke = (item[k] for k in ('font_id', 'font_size', 'letter_spacing', 'stroke_width'))
+        if item['score'] < .35:
+            finalists.append(item)
+            continue
+        best = None
+        trials = [(size, spacing)]
+        if rank < 3 and len(text) > 1 and item['score'] >= candidates[0]['score'] - .15:
+            # A one-pixel error in the detected ink width can round short
+            # strings to the wrong tracking. Stay within the coarse fit limits.
+            for delta in (-1, 1, -2, 2):
+                if (len(text) <= 8 and -size*.12 <= spacing+delta <= size*.35
+                        and abs(outline_layout(fid, text, size, spacing+delta, stroke)['width'] - width) <= 3):
+                    trials.append((size, spacing+delta))
+                if fixed_size is None and 4 <= size+delta <= 1000:
+                    if len(text) <= 3:
+                        trials.extend((size+delta, spacing+d) for d in (-1,0,1)
+                                      if -.12*(size+delta) <= spacing+d <= .35*(size+delta))
+                    natural = outline_layout(fid, text, size+delta, 0, stroke)
+                    slots = max(1, natural.get('cluster_count', len(text))-1)
+                    gap = round_style((width-natural['width']) / slots)
+                    if abs(gap-spacing) <= 2 and -.12*(size+delta) <= gap <= .35*(size+delta):
+                        trials.append((size+delta, gap))
+        for px, gap in dict.fromkeys(trials):
+            try:
+                mask, layout = render_mask(fid, text, px, gap, stroke)
+            except (ValueError, RuntimeError):
+                continue
+            if mask.shape[0]+6 > source.shape[0] or mask.shape[1]+6 > source.shape[1]:
+                continue
+            padded = np.pad(mask, 3)
+            for sigma in (.8, 1.5):
+                kernel = cv2.GaussianBlur(padded, (0, 0), sigma, borderType=cv2.BORDER_CONSTANT)
+                _, peak, _, (x, y) = cv2.minMaxLoc(cv2.matchTemplate(target, kernel, cv2.TM_CCORR))
+                kernel_norm = math.sqrt(max(float((kernel*kernel).sum()), 1e-8))
+                score = peak / (norm * kernel_norm)
+                mass_error = abs(math.log(max(float(kernel.sum()), 1e-6) / (kernel_norm * ink)))
+                score = round(max(0., min(1., score) - .18 * min(mass_error, 1.)), 4)
+                if best is None or score > best['score']:
+                    pos = source_position(evidence['x']-pad+x+3, evidence['y']-pad+y+3,
+                                          layout['width'], layout['height'], transform)
+                    best = dict(item, font_size=px, letter_spacing=gap, score=score, **pos)
+        if best is None:
+            return candidates  # Compare like with like on clipped crops.
+        finalists.append(best)
+    return sorted(finalists, key=lambda item: item['score'], reverse=True)
+
+
 def _fit_at_angle(image: np.ndarray, region: dict, font_ids=None, progress=None, *, fixed_size=None) -> dict:
     result = deepcopy(region)
     text = region["text"].strip()
@@ -187,6 +261,8 @@ def _fit_at_angle(image: np.ndarray, region: dict, font_ids=None, progress=None,
     source = np.pad(evidence["mask"], pad)
     target = cv2.resize(source, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
     target_ink = float(target.sum())
+    target = cv2.GaussianBlur(target, (0, 0), 0.65)
+    target_energy = float((target * target).sum())
     candidates = []
     stroke_width = float(region.get("stroke_width", 0))
     # After coarse family selection, evaluate ALL weights of the strongest
@@ -209,7 +285,7 @@ def _fit_at_angle(image: np.ndarray, region: dict, font_ids=None, progress=None,
                 spacing = float(np.clip((iw - natural["width"]) / slots, -size * .12, size * .35)) if slots else 0.0
                 size, spacing = round_style(size), round_style(spacing)
                 mask, _ = render_mask(fid, text, size * scale, spacing * scale, stroke_width * scale, inline_math=inline_math)
-                score, (dx, dy) = _match(target, mask)
+                score, (dx, dy) = _match(target, mask, target_energy)
                 # Overlap alone can prefer a smaller bold face over a regular
                 # face with slightly different glyph proportions. Compare soft
                 # ink coverage too, symmetrically penalizing heavier AND lighter
@@ -242,6 +318,8 @@ def _fit_at_angle(image: np.ndarray, region: dict, font_ids=None, progress=None,
     if not candidates:
         raise ValueError("候选字体渲染失败，请尝试另一种字体。")
     candidates.sort(key=lambda c: c["score"], reverse=True)
+    if not inline_math and candidates[0]['score'] >= .35:
+        candidates = _refine_candidates(source, text, candidates, evidence, transform, pad, fixed_size)
     result.update(candidates[0])
     result["color"] = "#" + "".join(f"{c:02x}" for c in evidence["color"])
     result["alternatives"] = candidates[:5]

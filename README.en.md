@@ -36,7 +36,7 @@ The slide on the right keeps the published spectra intact. The surrounding text 
 
 ## Quick start
 
-The desktop app accepts PNG, JPG and image-based PPTX files. Chinese and English OCR, font matching and background repair run locally without an API key. The Colab example runs in the cloud. Choose **Run all** to download the sample PPTX. Use the desktop app for private files.
+The desktop app accepts PNG, JPG and image-based PPTX files. Starting with 0.5.0, drop in a PDF or paste a screenshot with Ctrl+V. Chinese and English OCR, font matching and background repair run locally without an API key. The Colab example runs in the cloud. Choose **Run all** to download the sample PPTX. Use the desktop app for private files.
 
 ### Windows 10 / 11 x64
 
@@ -44,7 +44,7 @@ Download `AI-Text-Sharpener-Windows-x64.zip` from [Releases](https://github.com/
 
 ### Linux
 
-Studio 0.4.0 was tested on Fedora 44 with Python 3.12. On Linux, install Git, Python 3.12 with venv, fontconfig, a browser and fonts covering your input languages. The demo uses both Chinese and English. Initial setup requires internet access.
+On Linux, install Git, Python 3.12 with venv, fontconfig, a browser and fonts covering your input languages. The demo uses both Chinese and English. Initial setup requires internet access.
 
 ```bash
 git clone https://github.com/TonnyRG/AI-Text-Sharpener.git
@@ -58,9 +58,9 @@ python3.12 -m venv .venv
 
 Open <http://127.0.0.1:8766>. The interface is in Chinese.
 
-1. Drag in an image or PPTX and select **识别本页** (current page) or **批量识别** (batch OCR).
+1. Drag in a file and select **识别本页** (current page) or **批量识别** (batch OCR).
 2. Compare **原图** (original) with **重绘** (redrawn). Select a text box to edit the wording, font or position.
-3. Choose **导出 → PPTX → 可编辑文字** (export as editable text) and open the file in PowerPoint.
+3. Choose **导出 → PPTX → 可编辑文字** (export as editable text) to save the file and inspect the text box count and font list.
 
 [![Editing a title above a table in Studio](docs/images/studio.png)](docs/examples.md)
 
@@ -77,7 +77,7 @@ Open <http://127.0.0.1:8766>. The interface is in Chinese.
 
 Horizontal Chinese and English text works best. Review spelling, spacing and alignment, especially for distorted glyphs or textured backgrounds. Use **保留原图** to keep the original pixels in a difficult region. Complex equations remain outlines. The optional LaTeX tools support manual typesetting.
 
-Full-slide images are extracted directly. Complex slides require LibreOffice Impress and Poppler for static rendering. Studio does not reconstruct editable charts or animations.
+Full-slide images are extracted directly. Complex slides require LibreOffice Impress for static rendering. Linux and Windows 0.4.0 also need Poppler. Studio does not reconstruct editable charts or animations.
 
 [Report a problem](https://github.com/TonnyRG/AI-Text-Sharpener/issues/new/choose) with steps to reproduce and a cropped, anonymized example. See the [contribution guide](CONTRIBUTING.md) and [Apache 2.0 license](LICENSE).
 

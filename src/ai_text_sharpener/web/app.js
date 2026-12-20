@@ -85,7 +85,7 @@ function safeRun(fn) { return (...args) => Promise.resolve().then(() => fn(...ar
 function setBusy(value) {
   if(value&&drawingTool){cancelCanvasPointer();drawingTool=null;updateCanvasTools();}
   busy = value; document.body.classList.toggle('busy', value);
-  for (const id of ['colorsBtn','reviewBtn','analyzeBtn','analyzeAllBtn','exportBtn','previewBtn','peekBtn','drawBtn','areaScanBtn','formulaBoxBtn','brushBtn','welcomeImport','manageWorkspacesBtn','projectSelect','demoBtn','fitBtn','fitFontBtn','confirmExport','jsonExport']) {
+  for (const id of ['colorsBtn','reviewBtn','analyzeBtn','analyzeAllBtn','exportBtn','previewBtn','peekBtn','drawBtn','areaScanBtn','formulaBoxBtn','brushBtn','welcomeImport','manageWorkspacesBtn','projectSelect','demoBtn','fitBtn','fitFontBtn','confirmExport','jsonExport','samplesExport']) {
     $(id).disabled = value || (['colorsBtn','reviewBtn','analyzeBtn','analyzeAllBtn','exportBtn','previewBtn','peekBtn','drawBtn','areaScanBtn','formulaBoxBtn','brushBtn'].includes(id) && !page());
   }
   for(const button of $('workspaceList').querySelectorAll('button'))button.disabled=value;
@@ -302,7 +302,7 @@ function renderPageList(){
     };
     const row=document.createElement('div');row.className='page-entry';
     const add=document.createElement('button');add.className='page-insert';add.disabled=busy;
-    add.title=`在第 ${index+1} 页后插入图片或 PPTX`;
+    add.title=`在第 ${index+1} 页后插入图片、PDF 或 PPTX`;
     add.setAttribute('aria-label',add.title);
     add.innerHTML='<svg class="ui-icon" aria-hidden="true"><use href="#i-plus"/></svg>';
     add.onclick=()=>pickFiles({afterPage:item.id});
@@ -1068,6 +1068,17 @@ async function watchJob(id, before=null) {
       if(job.status==='cancelled'){toast(job.message);return;}
       $('saveState').textContent='已保存';
       if(job.download)download(job.download);
+      $('savedFonts').hidden=!job.editable;
+      $('savedFonts').open=false;
+      if(job.editable){
+        const {textboxes,fonts:used}=job.editable;
+        $('savedBoxCount').textContent=textboxes?`${textboxes} 个文本框 · ${used.length} 种字体`:'未导出可编辑文本框';
+        $('savedFontNames').textContent=textboxes?used.join('、'):'请检查页面是否已识别，或文字是否保留了原图。';
+      }
+      if(job.kind==='analyze_all'&&job.completed&&$('reviewAfterBatch').checked&&RegionReview.collect(project).length){
+        $('reviewScope').value='all';$('reviewCategory').value='all';
+        renderReviewList();$('reviewDialog').showModal();
+      }
       if(job.saved_path){$('savedPath').value=job.saved_path;$('exportDirectory').value=job.saved_directory||$('exportDirectory').value;$('savedDialog').showModal();}
       toast(['analyze_all','export','colors'].includes(job.kind)?job.message:job.warnings?.length?job.warnings.slice(0,2).join('；'):'已完成');
       return;
@@ -1076,6 +1087,14 @@ async function watchJob(id, before=null) {
   }
 }
 function download(url){const a=document.createElement('a');a.href=url;a.download='';document.body.append(a);a.click();a.remove();}
+document.addEventListener('paste', event=>{
+  if(busy||pointer||event.defaultPrevented||event.target.isContentEditable||
+     event.target.closest?.('input,textarea,select,dialog')||document.querySelector('dialog[open]'))return;
+  const files=Array.from(event.clipboardData?.files||[]).filter(f=>/^image\/(png|jpeg|webp)$/.test(f.type));
+  if(!files.length)return;
+  event.preventDefault();
+  upload(files).catch(e=>toast(e.message,true));
+});
 function pickFiles(options={}){
   if(busy||pointer)return;
   const input=$('fileInput');
@@ -1198,26 +1217,32 @@ $('exportBtn').onclick=()=>{if(busy||!page())return;renderExportOptions();$('exp
 for(const id of ['closeExport','cancelExport'])$(id).onclick=()=>$('exportDialog').close();
 for(const input of document.querySelectorAll('#exportDialog input[type="radio"]'))input.onchange=renderExportOptions;
 $('confirmExport').onclick=()=>submitExport();
-function exportDestination(json=false) {
+function exportDestination(extraFormat) {
   const directory=$('exportDirectory').value.trim(),name=$('exportFilename').value.trim();
   if(!directory||!name)throw new Error('请填写保存文件夹和文件名。');
-  const {scope,format}=exportOptions(),ext=json?'json':scope==='all'&&['svg','png'].includes(format)?'zip':format;
-  const filename=name.replace(/\.(pptx|svg|png|zip|json)$/i,'')+'.'+ext;
-  if(!json)$('exportFilename').value=filename;
+  const {scope,format}=exportOptions(),ext=extraFormat==='samples'?'zip':extraFormat==='json'?'json':scope==='all'&&['svg','png'].includes(format)?'zip':format;
+  const stem=name.replace(/\.(pptx|svg|png|zip|json)$/i,'');
+  const filename=stem+(extraFormat==='samples'?'-校正样本':'')+'.'+ext;
+  if(!extraFormat)$('exportFilename').value=filename;
   return {directory,filename};
 }
-async function submitExport(json=false) {
+async function submitExport(extraFormat) {
   if(busy||!project||exportPending)return;exportPending=true;$('exportError').hidden=true;
-  $('confirmExport').disabled=true;$('jsonExport').disabled=true;
+  $('confirmExport').disabled=$('jsonExport').disabled=$('samplesExport').disabled=true;
   try{
-    const options=json?{format:'json',scope:'all'}:exportOptions();options.destination=exportDestination(json);
+    const options=exportOptions();
+    if(extraFormat==='json')options.scope='all';
+    if(extraFormat)options.format=extraFormat;
+    options.destination=exportDestination(extraFormat);
+    if(extraFormat==='samples'&&!confirm(`导出${options.scope==='all'?'全部页面':'当前页'}的校正样本？ZIP 包含改动区域的原图裁剪、文字和样式，可能含敏感信息。仅保存在所选文件夹。`))return;
     await flush();$('exportDialog').close();await runJob('export',options);
   }catch(e){
     if(!$('exportDialog').open)$('exportDialog').showModal();
     $('exportError').textContent=e.message;$('exportError').hidden=false;
-  }finally{exportPending=false;$('confirmExport').disabled=busy;$('jsonExport').disabled=busy;}
+  }finally{exportPending=false;$('confirmExport').disabled=$('jsonExport').disabled=$('samplesExport').disabled=busy;}
 }
-$('jsonExport').onclick=()=>submitExport(true);
+$('jsonExport').onclick=()=>submitExport('json');
+$('samplesExport').onclick=()=>submitExport('samples');
 for(const id of ['doneSaved','closeSaved'])$(id).onclick=()=>$('savedDialog').close();
 $('savedPath').onclick=()=>$('savedPath').select();
 
@@ -1450,7 +1475,7 @@ function duplicateSelection(){
     Object.assign(copy,{id:crypto.randomUUID().replaceAll('-','').slice(0,12),
       x:Math.min(page().width*2,r.x+offset),y:Math.min(page().height*2,r.y+offset),
       erase_mode:'none',score:null,fit_status:'edited',alternatives:[]});
-    delete copy.reviewed_signature;delete copy.alignment_adjustment;
+    delete copy.initial_fit;delete copy.reviewed_signature;delete copy.alignment_adjustment;
     return copy;
   });
   history();page().regions.push(...copies);markDirty();
@@ -1564,7 +1589,7 @@ async function locateReview(pid,rid){
   const box=$('overlay').querySelector(`[data-id="${CSS.escape(rid)}"]`);box?.scrollIntoView({block:'center',inline:'center'});
 }
 function renderReviewList(){
-  const all=RegionReview.collect(project),items=all.filter(item=>$('reviewScope').value==='all'||item.page.id===pageId);
+  const items=RegionReview.queue(project,$('reviewScope').value==='all'?null:pageId,$('reviewCategory').value);
   $('reviewCount').textContent=`${items.length} 处待复核`;
   $('reviewList').replaceChildren();
   for(const item of items){
@@ -1584,12 +1609,12 @@ function renderReviewList(){
     card.append(title,hint,actions);$('reviewList').append(card);
   }
   if(!items.length){const empty=document.createElement('p');empty.className='workspace-empty';empty.textContent='暂无待复核区域';$('reviewList').append(empty);}
-  const current=all.filter(item=>item.page.id===pageId&&!item.region.locked);
+  const current=items.filter(item=>item.page.id===pageId&&!item.region.locked);
   $('preserveReviewPage').disabled=busy||!current.length;
-  $('preserveReviewPage').textContent=`本页 ${current.length} 处保留原图`;
+  $('preserveReviewPage').textContent=`第 ${project.pages.indexOf(page())+1} 页 · ${current.length} 处保留原图`;
 }
 $('reviewBtn').onclick=()=>{if(busy||!project)return;renderReviewList();$('reviewDialog').showModal();};
-$('reviewScope').onchange=renderReviewList;
+$('reviewCategory').onchange=$('reviewScope').onchange=renderReviewList;
 for(const id of ['closeReview','doneReview'])$(id).onclick=()=>$('reviewDialog').close();
 $('preserveBtn').onclick=()=>{
   const r=region();if(!r||busy||r.locked)return;
@@ -1608,7 +1633,7 @@ $('preserveSelectedBtn').onclick=()=>{
   toast(`已保留 ${targets.length} 处原图`+(locked?`，跳过 ${locked} 处锁定区域`:''));
 };
 $('preserveReviewPage').onclick=()=>{
-  if(busy||!page())return;const selected=page().regions.filter(r=>!r.locked&&RegionReview.pending(page(),r));if(!selected.length)return;
+  if(busy||!page())return;const selected=RegionReview.queue(project,pageId,$('reviewCategory').value).map(item=>item.region).filter(r=>!r.locked);if(!selected.length)return;
   history();selected.forEach(RegionReview.preserve);markDirty();renderRegions();renderInspector();toast(`本页 ${selected.length} 处已保留原图，可撤销。`);
 };
 

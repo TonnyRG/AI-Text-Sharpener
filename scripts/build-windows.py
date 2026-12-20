@@ -66,7 +66,7 @@ def build(app):
         mathjax.extractall(formula / "mathjax", members=files, filter="data")
     (app / "Start Studio.cmd").write_text(
         '@echo off\nsetlocal\nchcp 65001 >nul\ntitle AI Text Sharpener Studio\n'
-        '"%~dp0runtime\\python.exe" -X utf8 -m ai_text_sharpener.studio\n'
+        '"%~dp0runtime\\python.exe" -X utf8 -m ai_text_sharpener.studio --reuse\n'
         'if errorlevel 1 pause\n', encoding="ascii", newline="\r\n")
     shutil.copyfile(ROOT / "LICENSE", app / "LICENSE.txt")
     (app / "README.txt").write_text((ROOT / "docs/windows.md").read_text(encoding="utf-8"),

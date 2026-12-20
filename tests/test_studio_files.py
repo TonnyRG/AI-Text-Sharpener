@@ -258,3 +258,85 @@ def test_invalid_text_export_mode_is_rejected_before_starting(server):
         post(server,'/api/job',dict(kind='export',project_id=p['id'],revision=p['revision'],text_mode='unknown'))
     assert error.value.code==400
     assert not server.app.job['active']
+
+
+def test_repeated_portable_launch_opens_existing_studio(server, monkeypatch):
+    import sys
+    from ai_text_sharpener import studio
+    opened = []
+    monkeypatch.setattr(studio.webbrowser, 'open', opened.append)
+    monkeypatch.setattr(sys, 'argv', ['studio', '--reuse', '--port', str(server.server_port)])
+    studio.main()
+    assert opened == [f'http://127.0.0.1:{server.server_port}']
+
+
+def test_correction_export_is_explicit_scoped_and_does_not_change_project(server, tmp_path):
+    import zipfile
+    from ai_text_sharpener.corrections import capture
+    from ai_text_sharpener.typography import candidate_fonts
+
+    p = make_project(server)
+    for page in p['pages']:
+        page['regions'] = [dict(id='r', text='old', original_text='old', bbox=[3, 6, 42, 14],
+            enabled=True, x=3, y=6, font_size=11, font_id=candidate_fonts('old')[0],
+            color='#000000', fit_note='/private/path')]
+        capture(page['regions'])
+    server.app.store.save(p)
+    job = dict(kind='export', project_id=p['id'], page_id=p['pages'][0]['id'],
+               revision=p['revision'], format='samples', scope='current')
+    with pytest.raises(urllib.error.HTTPError):
+        post(server, '/api/job', job)
+    job['destination'] = {'directory': str(tmp_path), 'filename': 'sample.zip'}
+    post(server, '/api/job', job)
+    server.app.executor.submit(lambda: None).result(timeout=20)
+    assert server.app.job['status'] == 'error'
+    assert not (tmp_path/'sample.zip').exists()
+    p['pages'][0]['regions'][0].update(text='new', font_size=10, x=5)
+    p['pages'][1]['regions'][0].update(text='private')
+    p = post(server, '/api/save', p)
+    job.update(revision=p['revision'])
+    post(server, '/api/job', job)
+    server.app.executor.submit(lambda: None).result(timeout=20)
+    assert server.app.job['status'] == 'done'
+    assert not server.app.job['download']
+    assert server.app.job['samples'] == 1
+    assert server.app.store.load(p['id']) == p
+    assert not list(server.app.store.directory(p['id']).glob('*.zip'))
+    with zipfile.ZipFile(tmp_path/'sample.zip') as z:
+        assert len(z.namelist()) == 2
+        raw = z.read('samples.json')
+        assert b'private' not in raw and p['id'].encode() not in raw
+        report = json.loads(raw)
+        assert report['changes'] == {'text': 1, 'font_size': 1, 'x': 1}
+        entry, = report['samples']
+        assert entry['origin'] == [3, 6]
+        assert (entry['before']['text'], entry['after']['text']) == ('old', 'new')
+        with z.open(entry['image']) as f, Image.open(f) as im:
+            assert im.size == (42, 14)
+            assert im.getpixel((0, 0)) == (255, 0, 0)
+
+
+def test_replay_position_correction_on_second_page(tmp_path):
+    import runpy
+    import zipfile
+    import numpy as np
+    from ai_text_sharpener.corrections import capture, export_samples
+    from ai_text_sharpener.typography import candidate_fonts, render_mask
+
+    font = candidate_fonts('Title')[0]
+    mask, _ = render_mask(font, 'Title', 42)
+    im = Image.fromarray((255 * (1 - np.pad(mask, 10))).astype('uint8')).convert('RGB')
+    im.save(tmp_path / 'line.png')
+    line = dict(text='Title', original_text='Title', bbox=[0, 0, im.width, im.height],
+                font_size=42, font_id=font, x=11, y=10, enabled=True)
+    capture([line])
+    line['x'] = 10
+    path = tmp_path / 'review.zip'
+    export_samples(tmp_path, [dict(id='line', regions=[line])], path, None, page_offset=1)
+    with zipfile.ZipFile(path) as archive:
+        assert json.loads(archive.read('samples.json'))['samples'][0]['page'] == 2
+    script = Path(__file__).parents[1] / 'scripts/evaluate-corrections.py'
+    result = runpy.run_path(str(script))['evaluate'](path)
+    assert result['paired'] == 1
+    assert result['recorded']['position_error_px'] == 1
+    assert np.isfinite(result['replayed']['position_error_px'])
