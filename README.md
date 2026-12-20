@@ -1,38 +1,24 @@
 # AI Text Sharpener
 
-**把幻灯片图片里的文字转成可编辑的 PowerPoint 文本框。**
-
-用生图模型做 PPT，标题和正文也会被画进图片里。即使只改一个错字，也得动手修图。AI Text Sharpener 可以保留原有的插图和版式，把文字逐行重绘。导出后，标题、正文和图注可以在 PowerPoint 里单独修改，放大时依然清晰。
+**把 AI 纯生图方式生成 PPT 里的文字转成矢量可编辑的文字。**
 
 [Windows 下载](https://github.com/TonnyRG/AI-Text-Sharpener/releases) · [Linux 安装](#linux) · [快速开始](#快速开始) · [使用手册](docs/guide.md) · [English](README.en.md)
 
-## 为什么让 AI 画一整页幻灯片？
+## 为什么让 AI 用纯生图方式制作 PPT？
 
-让 AI 直接生成 PPTX，文本框、图形和箭头都方便调整。但如果一页幻灯片要靠插图讲清楚，光有这些元素往往还不够。
+相比于让 AI 直接生成 PPT 文件，使用生图模型逐页生成幻灯片，往往能获得更好的视觉效果，尤其是在插图设计、色彩搭配和图文布局方面。
 
-以下面第一组封面为例。左图用几个椭圆和箭头交代了分子之间的关系。要让观众看清两种配体各自的形态，以及受体怎样嵌在细胞膜里，一幅专门绘制的插图就更直观。
+然而，这种方式生成的幻灯片本质上是一张位图，其中的文字无法直接编辑，且因为不是矢量文字，放大后也容易出现模糊、锯齿等问题。
 
-做这类页面时，可以把文案、配图要求和配色一起交给生图模型，请它**直接画一张完整的 16∶9 幻灯片**。有了完整的文案，模型在画图时就能考虑到文字需要多少空间。
+AI Text Sharpener 旨在解决这一问题。通过文字识别、字体匹配和背景修复，将图片中的文字重新绘制为可编辑的 PowerPoint 文本框，同时尽可能保留原有的版式和视觉风格。在此基础上，还能实现诸如文字内容的编辑，文字样式的修改等一系列功能。
 
 | AI 直接制作 PPT | AI 整页生图 |
 | --- | --- |
 | [<img src="docs/images/workflow/receptor-direct.png" width="480" alt="受体示意图用椭圆、矩形和箭头表示分子间的关系">](docs/images/workflow/receptor-direct.png) | [<img src="docs/images/workflow/receptor-image.png" width="480" alt="整页生图展示配体、跨膜受体和膜下蛋白的不同形态">](docs/images/workflow/receptor-image.png) |
 | [<img src="docs/images/workflow/route-direct.png" width="480" alt="技术路线用编号和箭头串起六个步骤">](docs/images/workflow/route-direct.png) | [<img src="docs/images/workflow/route-image.png" width="480" alt="技术路线中每一步都有对应的图标">](docs/images/workflow/route-image.png) |
 | [<img src="docs/images/workflow/native.png" width="480" alt="用圆形和线条绘制细胞与折叠的 DNA">](docs/images/workflow/native.png) | [<img src="docs/images/dna-cover.png" width="480" alt="细胞插图中可以看到细胞膜、细胞器和折叠的 DNA">](docs/images/dna-cover.png) |
-
-第二组的技术路线图里，六个步骤各有一幅配图。漏斗表示特征选择，放大镜和柱状图表示模型筛选。整页一起画，省去了逐个寻找风格相近的图标、改色和调整大小的工夫。
-
-第三组的 DNA 封面更能看出图文一起排的好处。中文标题占三行，英文标题又占两行。右图让一部分细胞膜延伸到画面之外，左边放得下长标题，右边的 DNA 也足够大，能看清折叠的细节。
-
-<details>
-<summary>再看两组对照 · BRET 双栏图解和 ADMET 五组图标</summary>
-
-| AI 直接制作 PPT | AI 整页生图 |
-| --- | --- |
 | [<img src="docs/images/workflow/bret-direct.png" width="480" alt="用几何形状表示两种 BRET 检测中的标签位置">](docs/images/workflow/bret-direct.png) | [<img src="docs/images/workflow/bret-image.png" width="480" alt="用分子插图和发光标记展示两种 BRET 检测">](docs/images/workflow/bret-image.png) |
 | [<img src="docs/images/workflow/admet-direct.png" width="480" alt="用五个首字母表示 ADMET 的五项性质">](docs/images/workflow/admet-direct.png) | [<img src="docs/images/workflow/admet-image.png" width="480" alt="五个首字母分别配有对应图标">](docs/images/workflow/admet-image.png) |
-
-</details>
 
 *右栏选自用生图模型制作的汇报。左栏由 AI 参照右栏的内容和布局，用 PptxGenJS 和 PowerPoint 原生形状制作。*
 
