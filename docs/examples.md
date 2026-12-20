@@ -1,14 +1,12 @@
-# 真实幻灯片案例 · Real slides
+# 幻灯片编辑实例 · Slide examples
 
 [中文首页](../README.md) · [English](../README.en.md) · [Run in Colab](https://colab.research.google.com/github/TonnyRG/AI-Text-Sharpener/blob/main/examples/image-to-pptx.ipynb) · [Notebook source](../examples/image-to-pptx.ipynb)
 
-## 新增案例 · More real slides
+这些截图来自三份实际汇报，文字经过人工校对。绿色框表示可以修改的文字，灰色虚线框表示保留原图的区域。导出的幻灯片不显示这些边框。
 
-以下是三份实际汇报在 Studio 中的重绘截图，包含人工校对和局部保留原图。点开图片可查看细节。绿色框只在编辑时出现。
+These slides were reviewed by hand. Green boxes mark editable text. Dashed gray boxes mark areas left as images. The outlines appear only in the editor.
 
-These screenshots show reviewed Studio projects. Some regions were edited by hand or left as original pixels. Click a slide to inspect it at full resolution.
-
-### 插图与双色标注 · Illustrated slides
+## 插图与双色标注 · Illustrated slides
 
 同一份 C3aR1 汇报的封面和双栏插图页。右图中，文字里的 Gα、Gβγ 和 β-arrestin 2 使用了不同颜色。插图里的标签则可以保留原样。
 
@@ -16,7 +14,7 @@ These screenshots show reviewed Studio projects. Some regions were edited by han
 | --- | --- |
 | [![C3aR1 受体示意图旁有中英文混排的标题和正文](images/cases/cover.jpg)](images/cases/cover.jpg) | [![双栏对比图、希腊字母和局部彩色文字](images/cases/bret.jpg)](images/cases/bret.jpg) |
 
-### 公式与下标 · Equations and subscripts
+## 公式与下标 · Equations and subscripts
 
 同一页有 EC₅₀、分式、上下标和不同颜色的数值。这里展示的是校对后的排版。Studio 支持手动输入 LaTeX，复杂公式在可编辑 PPTX 中保留为矢量轮廓。
 
@@ -26,7 +24,7 @@ This example includes manually typeset formulas. Complex equations export as out
 
 文献 / Paper · [Functional profiling of the G protein-coupled receptor C3aR1 reveals ligand-mediated biased agonism](https://pmc.ncbi.nlm.nih.gov/articles/PMC10796979/)
 
-### 图标与分栏 · Icons and columns
+## 图标与分栏 · Icons and columns
 
 Shiny‑PreADME 演示文稿节选。左页按图标排列五组短标签，右页把三组模型说明排成等宽栏。两个例子都能在保留图标的同时调整下方的文字。
 
@@ -34,7 +32,7 @@ Shiny‑PreADME 演示文稿节选。左页按图标排列五组短标签，右�
 | --- | --- |
 | [![ADMET 五组图标和对应文字](images/cases/admet.jpg)](images/cases/admet.jpg) | [![RF、SVM 和 XGBoost 三栏图文布局](images/cases/models.jpg)](images/cases/models.jpg) |
 
-### 谱图与正文 · Spectra beside editable text
+## 谱图与正文 · Spectra beside editable text
 
 在左侧校对文字时，右侧曲线可以保留为图片。对照下方两张截图，查看哪些区域有文字框。
 
@@ -62,9 +60,9 @@ The presenter reviewed the OCR and typeset “¹H NMR” by hand. The [notebook]
 
 ## 表格与温度符号 · A table with mixed units
 
-同一份汇报的第 6 页。识别后，标题改成了问句，表头多出的度数符号也做了校正。这次导出后从 PPTX 读回了 33 个原生文本框。数字和列名可以单独修改，表格底纹和分隔线仍在背景里。
+第 6 页的表头被识别成了「37°℃」。校对时删去多余的度数符号，改回「37℃」，同时把标题改成了问句。导出的这一页有 33 个文本框。数字和列名可以单独修改，表格底纹和分隔线仍在背景里。
 
-The OCR initially returned “37°℃”. We corrected it to “37℃” and edited the title in a copy of the slide. This export contained 33 text boxes, including individual cell values. The table grid remains part of the background.
+The corrected slide reads “37℃” in place of the OCR result “37°℃” and has a revised title. This export contained 33 text boxes, including individual cell values. The table grid remains part of the background.
 
 ![Studio 正在编辑 DNA 数据表上方的标题](images/studio.png)
 

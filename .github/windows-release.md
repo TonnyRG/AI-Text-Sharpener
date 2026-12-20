@@ -1,11 +1,11 @@
-下载 **AI-Text-Sharpener-Windows-x64.zip**，完整解压后双击 **Start Studio.cmd**。适用于 Windows 10 / 11 x64。升级前请关闭旧版，解压到新文件夹即可沿用本机工作区。
+适用于 Windows 10 / 11 x64。**本次只更新了项目介绍和使用说明。** 已在使用 0.5.0 的用户无需重新下载。
 
-### 0.5.0 更新
+1. 在下方 **Assets** 中下载 **AI-Text-Sharpener-Windows-x64.zip**。
+2. 将整个压缩包解压到一个新文件夹，双击 **Start Studio.cmd**。
+3. 浏览器打开后，拖入一张图片，点击「识别本页」。校对后选「导出 → PPTX → 可编辑文字」。
 
-- 改善模糊文字的字重、字号和位置匹配，减少相邻行干扰。导出可编辑 PPTX 后可查看文本框数量和字体清单。
-- 批量识别后可按问题类型集中复核，并可将手动校正的样本导出到本机。
-- 支持导入 PDF、粘贴截图和导出竖版海报。PDF 渲染组件已内置，复杂 PPTX 仍需 LibreOffice Impress。
+程序已包含 Python。导入含图表或形状的复杂 PPTX 还需要 LibreOffice Impress。预览版未签名，可用同页的 `.sha256` 文件校验下载结果。
 
-程序未签名。可使用同页的 `.sha256` 文件核对压缩包。
+[查看图片和导出的 PPTX 对比](https://github.com/TonnyRG/AI-Text-Sharpener#readme) · [跟着示例做一页 PPT](https://github.com/TonnyRG/AI-Text-Sharpener/blob/main/docs/image-first.md)
 
-**Windows 10/11 x64** · Extract the full ZIP to a new folder and double-click **Start Studio.cmd**. This unsigned preview includes Python, OCR, PDF rendering and LaTeX typesetting. Complex PPTX imports require LibreOffice Impress.
+**Windows 10/11 x64** · Documentation update only. If you already use 0.5.0, you can skip this download. Extract the entire Windows ZIP and double-click **Start Studio.cmd**. The interface is in Chinese.

@@ -1,50 +1,55 @@
-# AI Text Sharpener · 图片转可编辑 PPT
+# AI Text Sharpener · 图片文字转 PPT 文本框
 
-[English](README.en.md) · [生图提示词与教程](docs/image-first.md) · [Windows 便携版](https://github.com/TonnyRG/AI-Text-Sharpener/releases) · [Linux 安装](#linux) · [在线试用](https://colab.research.google.com/github/TonnyRG/AI-Text-Sharpener/blob/main/examples/image-to-pptx.ipynb) · [使用手册](docs/guide.md)
+[Windows 下载](https://github.com/TonnyRG/AI-Text-Sharpener/releases) · [Linux 安装](#linux) · [教程](docs/image-first.md) · [案例](docs/examples.md) · [English](README.en.md)
 
-用生图模型制作 PPT，可以把插图、标题和正文一起排在一张图里。导入 PowerPoint 后，整页只能作为一张图片选中，文字放大后也容易发糊。
+用 AI 画一页 PPT，标题、正文和插图可以一次生成。可把图片放进 PowerPoint 后，点击标题，选中的却是整张图。
 
-AI Text Sharpener 识别图中的文字，匹配字体、字号和位置，再将文字导出为可编辑的 PowerPoint 文本框。插图保留在背景里。
+AI Text Sharpener 把图里的文字换成**可编辑的 PowerPoint 文本框**。它会擦除背景上的原字，从本机选择相近的字体，尽量还原字号、字重和位置。
 
-| 用 PptxGenJS 排版 | 用生图模型画整页 |
+## 从一张图片到 10 个文本框
+
+对比两张封面的左上角，课程名从「现代分析测试技术」改成了「文献精读」。标题、英文原文和出处也能分别修改，右侧的细胞插图保留在背景里。
+
+| 原图 | 导出的 PPTX |
 | --- | --- |
-| [<img src="docs/images/workflow/native.png" width="480" alt="原生 PPTX 封面，右边的细胞由几何形状组成">](docs/images/workflow/native.png) | [<img src="docs/images/dna-cover.png" width="480" alt="整页生图封面，细胞膜延伸到页边，折叠的 DNA 与细胞器融入同一幅插图">](docs/images/dna-cover.png) |
+| [<img src="docs/images/dna-cover.png" width="480" alt="原始封面，左上角是现代分析测试技术">](docs/images/dna-cover.png) | [<img src="docs/images/workflow/redrawn.png" width="480" alt="导出后的封面，左上角已改为文献精读">](docs/images/workflow/redrawn.png) |
+| [![原图标题中的形成受限，放大后笔画边缘模糊](docs/images/workflow/source-zoom.png)](docs/images/workflow/source-zoom.png) | [![导出后的同一处标题，笔画边缘清晰](docs/images/workflow/redrawn-zoom.png)](docs/images/workflow/redrawn-zoom.png) |
 
-两张封面的文字相同。左图用 PowerPoint 的文本框和几何形状复刻，右图是文献汇报使用的整页 PNG。
+下排把标题里的「形成受限」放大了相同倍数。右图的笔画边缘更清晰，字形与原图略有差别。
 
-## 重绘效果
-
-下图截取了右侧封面标题里的「形成受限」四个字，放大倍数相同。
-
-| 原图放大 | 可编辑 PPTX 放大 |
-| --- | --- |
-| [![原图标题中的“形成受限”，笔画边缘模糊](docs/images/workflow/source-zoom.png)](docs/images/workflow/source-zoom.png) | [![重绘后相同四个字的笔画边缘](docs/images/workflow/redrawn-zoom.png)](docs/images/workflow/redrawn-zoom.png) |
-
-下面是导出的 PPTX。左上角的「现代分析测试技术」改成了「文献精读」，这一页的 10 个文本框都可以在 PowerPoint 里继续编辑。
-
-[![从可编辑 PPTX 渲染的封面，左上角已换成文献精读](docs/images/workflow/redrawn.png)](docs/images/workflow/redrawn.png)
-
-[原始 PNG](docs/images/dna-cover.png) · [生图提示词和制作过程](docs/image-first.md) · [在 Colab 生成这页 PPTX](https://colab.research.google.com/github/TonnyRG/AI-Text-Sharpener/blob/main/examples/image-to-pptx.ipynb)
-
-## 其他汇报页
-
-| [科研插图](docs/examples.md#插图与双色标注--illustrated-slides) | [图标与分栏](docs/examples.md#图标与分栏--icons-and-columns) | [谱图与正文](docs/examples.md#谱图与正文--spectra-beside-editable-text) |
-| --- | --- | --- |
-| [![C3aR1 受体与配体](docs/images/cases/cover.jpg)](docs/images/cases/cover.jpg) | [![Shiny-PreADME 五组图标](docs/images/cases/admet.jpg)](docs/images/cases/admet.jpg) | [![DNA i-motif 文献汇报中的实测谱图](docs/images/cases/nmr.jpg)](docs/images/cases/nmr.jpg) |
-
-右边这页保留了论文里的谱图，旁边的说明文字可以单独修改。[更多案例和原文出处](docs/examples.md)
+[查看这页的生图提示词](docs/image-first.md) · [在 Colab 运行示例并下载 PPTX](https://colab.research.google.com/github/TonnyRG/AI-Text-Sharpener/blob/main/examples/image-to-pptx.ipynb)
 
 ## 快速开始
 
-桌面版支持 PNG、JPG 和图片式 PPTX。0.5.0 起还可以拖入 PDF，或按 Ctrl+V 粘贴截图。中英文识别、字体匹配和背景修复都在本机完成，无需 API Key。上面的 Colab 示例在云端运行，选择「运行全部」即可下载示例 PPTX。私人文件请用桌面版。
+**Windows 10 / 11 x64**　从 [Releases](https://github.com/TonnyRG/AI-Text-Sharpener/releases) 下载 `AI-Text-Sharpener-Windows-x64.zip`，完整解压后双击 `Start Studio.cmd`。浏览器会自动打开编辑器。无需安装 Python。
 
-### Windows 10 / 11 x64
+**Linux**　按[安装步骤](#linux)启动后，打开 <http://127.0.0.1:8766>。
 
-从 [Releases](https://github.com/TonnyRG/AI-Text-Sharpener/releases) 下载 `AI-Text-Sharpener-Windows-x64.zip`，完整解压后双击 `Start Studio.cmd`。无需另装 Python。详见 [Windows 说明](docs/windows.md)。
+1. **导入**　拖入图片、PDF 或每页都是一张图片的 PPTX。也可以按 Ctrl+V 粘贴截图。
+2. **校对**　点「识别本页」或「批量识别」。在「重绘」视图中点选文字框，就能改字、调字号或拖动位置。图表里不想改的部分可选「保留原图」。
+3. **导出**　选「导出 → PPTX → 可编辑文字」。用 PowerPoint 打开新文件，点击文字即可继续编辑。
 
-### Linux
+[![编辑器中选中了表格上方的标题，右侧可修改文字和字体](docs/images/studio.png)](docs/images/studio.png)
 
-以下命令适用于 Linux，需要 Git、Python 3.12（含 venv）、fontconfig、浏览器和中英文字体。首次安装需联网。
+桌面版在本机处理文件，无需 API Key。上面的 Colab 示例在云端运行，使用的是公开样张。
+
+## 哪些内容可以编辑？
+
+| 中英文标题 | 图标下的说明 | 谱图旁的文字 |
+| --- | --- | --- |
+| [![C3aR1 汇报封面](docs/images/cases/cover.jpg)](docs/images/cases/cover.jpg) | [![五组图标和短标签](docs/images/cases/admet.jpg)](docs/images/cases/admet.jpg) | [![核磁共振谱图和中文说明](docs/images/cases/nmr.jpg)](docs/images/cases/nmr.jpg) |
+
+- **标题、正文和数字**可以导出为文本框。识别结果需要校对，尤其是小字、单位和上下标。
+- **插图、曲线和表格线**仍在背景图里。例如，表格里的数字可以单独改，但不能像操作 PowerPoint 表格那样插入一行。
+- **公式**可以手动输入 LaTeX。复杂公式导出为矢量轮廓，不能在 PowerPoint 公式编辑器里修改。
+
+如果要换电脑放映，缺少字体可能导致排版变化。可以另存一份「PPTX → 矢量轮廓」用于放映，保留可编辑版用于改稿。单页也可以导出为 SVG 或 PNG。
+
+[查看图文混排、公式和谱图案例](docs/examples.md) · [使用手册](docs/guide.md) · [Windows 常见问题](docs/windows.md)
+
+## Linux
+
+需要 Git、Python 3.12（含 venv）、fontconfig、浏览器和所用语言的字体。首次安装需联网。
 
 ```bash
 git clone https://github.com/TonnyRG/AI-Text-Sharpener.git
@@ -54,35 +59,8 @@ python3.12 -m venv .venv
 .venv/bin/python -m ai_text_sharpener.studio
 ```
 
-### 识别与导出
+图片式 PPTX 可以直接导入。含有图表、形状等对象的幻灯片需要 LibreOffice Impress 和 Poppler，导入时会转成静态图片。
 
-打开 <http://127.0.0.1:8766>。
-
-1. 拖入文件，点 **识别本页** 或 **批量识别**。
-2. 切换 **原图 / 重绘** 对照检查。选中文字框后，可以改字、调字体或拖动位置。
-3. 选 **导出 → PPTX → 可编辑文字**，保存后可查看文本框数量和字体清单。
-
-[![在 Studio 里校对 DNA 数据表的标题和温度符号](docs/images/studio.png)](docs/examples.md)
-
-## 导出格式
-
-| 格式 | 说明 |
-| --- | --- |
-| PPTX 可编辑文字 | 正文是文本框，背景是图片。换电脑时需要安装相应字体 |
-| PPTX 矢量轮廓 | 字形固定，不能直接改字 |
-| SVG | 文字转为矢量路径，背景仍是位图 |
-| PNG | 按原图分辨率导出 |
-
-## 使用限制
-
-- **文字**　水平排列的中英文效果较稳定。建议用「集中复核」检查错字、间距和位置。严重乱码、弯曲字或复杂纹理可能需要手动修正，也可对单个区域选择「保留原图」。
-- **公式**　复杂公式保留为轮廓。可安装可选组件，框选公式后输入 LaTeX。普通扫描不会自动识别公式。
-- **幻灯片**　纯图片页直接提取。含图表、形状等对象的复杂页面由 LibreOffice Impress 转为静态图片。Linux 和 Windows 0.4.0 还需要 Poppler。导出不会恢复可编辑图表或动画。
-
-[完整手册](docs/guide.md)涵盖桌面安装、局部识别、批量复核、公式、快捷键和项目备份。开发者可查看[贡献指南](CONTRIBUTING.md)和[旧版命令行工作流](docs/legacy-workflow.md)。
-
-遇到识别或导出问题，欢迎[提交 Issue](https://github.com/TonnyRG/AI-Text-Sharpener/issues/new/choose)，附上系统版本、操作步骤和脱敏后的局部截图。
-
-[Apache License 2.0](LICENSE) · [验证记录](docs/studio-validation.md)
+[反馈问题](https://github.com/TonnyRG/AI-Text-Sharpener/issues/new/choose) · [贡献指南](CONTRIBUTING.md) · [验证记录](docs/studio-validation.md) · [旧版命令行](docs/legacy-workflow.md) · [Apache 2.0](LICENSE)
 
 [![Tests](https://github.com/TonnyRG/AI-Text-Sharpener/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/TonnyRG/AI-Text-Sharpener/actions/workflows/tests.yml)

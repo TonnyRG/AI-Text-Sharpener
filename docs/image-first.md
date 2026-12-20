@@ -2,13 +2,17 @@
 
 [返回首页](../README.md) · [English](image-first.en.md) · [下载示例原图](https://raw.githubusercontent.com/TonnyRG/AI-Text-Sharpener/main/docs/images/dna-cover.png) · [在线运行示例](https://colab.research.google.com/github/TonnyRG/AI-Text-Sharpener/blob/main/examples/image-to-pptx.ipynb)
 
-本例使用一张 DNA i-motif 文献汇报封面。已有图片或图片式 PPTX 可[从第 3 步开始](#studio)。
+这页文献汇报封面需要一幅细胞插图。用 PPT 自带的形状，可以画出细胞膜和折叠的 DNA。要把细胞器、线条和阴影也画出来，就得逐个调整。用生图模型可以把插图和文字一起画好，再用 AI Text Sharpener 把字换成可编辑的文本框。
+
+| 用 PPT 形状和文本框复刻 | 用生图模型生成整页 |
+| --- | --- |
+| [<img src="images/workflow/native.png" width="480" alt="用几何形状绘制细胞和 DNA 的封面">](images/workflow/native.png) | [<img src="images/dna-cover.png" width="480" alt="生图模型绘制的细胞插图和中英文标题">](images/dna-cover.png) |
+
+左图用 PptxGenJS 复刻了右图的文字、配色和布局，方便比较两种做法。教程以右图为例。已有图片、PDF 或图片式 PPTX，可以直接[跳到第 3 步](#studio)。
 
 ## 1. 整理每页的文字
 
 这页的中文标题写的是论文结论，下面附英文原题和出处。左边的文字比较多，右边就只放一幅细胞示意图。
-
-[![DNA i-motif 文献汇报的整页原图](images/dna-cover.png)](images/dna-cover.png)
 
 ## 2. 生成封面
 
@@ -71,8 +75,6 @@ DOI 10.1038/s41467-024-46221-y
 
 [更多案例](examples.md) · [局部修改、批量对齐与项目备份](guide.md)
 
-## 首页对比图说明
-
-左边的封面用 PptxGenJS 的文本框和几何形状制作，沿用了右边原图的文字、配色和布局。
+## 首页的文字放大图是怎么做的？
 
 放大图取自两份 PPTX。一份直接放入 3200 × 1800 的原图，另一份在本机运行[示例代码](../examples/image-to-pptx.ipynb)，改了课程名，导出后读回 10 个文本框。两份都用 LibreOffice Impress 无损导出 PDF，再以 600 dpi 渲染同一区域，未额外锐化。不同电脑上的字体和排版可能略有差异。

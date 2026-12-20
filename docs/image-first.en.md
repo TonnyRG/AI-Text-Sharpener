@@ -2,13 +2,17 @@
 
 [Home](../README.en.md) · [简体中文](image-first.md) · [Source PNG](https://raw.githubusercontent.com/TonnyRG/AI-Text-Sharpener/main/docs/images/dna-cover.png) · [Run in Colab](https://colab.research.google.com/github/TonnyRG/AI-Text-Sharpener/blob/main/examples/image-to-pptx.ipynb)
 
-This example uses the cover of a journal club presentation on DNA i-motifs. If you already have an image or an image-based PPTX, [skip to step 3](#studio).
+For this journal club cover, the illustration needs a cell membrane, a folded strand of DNA and several organelles. Drawing each element in PowerPoint takes time. An image model can draw the whole scene and lay out the text in one pass. AI Text Sharpener then turns the lettering into editable text boxes.
+
+| PowerPoint shapes and text boxes | Full slide from an image generator |
+| --- | --- |
+| [<img src="images/workflow/native.png" width="480" alt="A cell built from PowerPoint shapes">](images/workflow/native.png) | [<img src="images/dna-cover.png" width="480" alt="A bilingual cover with a detailed cell illustration">](images/dna-cover.png) |
+
+The left slide is a PptxGenJS recreation of the image on the right, using the same text, colors and layout. This tutorial uses the right image. Already have an image, PDF or image-based PPTX? [Skip to step 3](#studio).
 
 ## 1. Prepare the text
 
 The Chinese headline summarizes the paper’s main finding. The English title and citation appear below it, leaving the right half of the slide for the cell illustration.
-
-[![Original journal club cover](images/dna-cover.png)](images/dna-cover.png)
 
 ## 2. Generate a landscape image
 
@@ -69,8 +73,6 @@ If PowerPoint selects only a picture, check whether you kept the original pixels
 
 [Explore real slides](examples.md) · [Studio manual in Chinese](guide.md)
 
-## Comparison notes
-
-The PptxGenJS cover uses native shapes and text boxes with the same wording, colors and layout as the original image.
+## How the README close-ups were made
 
 For the close-ups, one PPTX contains the original 3200 × 1800 PNG. The other comes from running the [sample code](../examples/image-to-pptx.ipynb) locally and changing the course name. The exported file contained 10 text boxes. Both slides were exported to PDF with lossless image compression in LibreOffice Impress. The same area was rendered at 600 dpi without extra sharpening. Fonts and layout can vary across systems.
