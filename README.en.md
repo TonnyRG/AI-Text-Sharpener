@@ -1,6 +1,6 @@
 # AI Text Sharpener · Image to editable PowerPoint
 
-[简体中文](README.md) · [Local setup](#quick-start) · [Real slide examples](docs/examples.md) · [Report an issue](https://github.com/TonnyRG/AI-Text-Sharpener/issues/new/choose)
+[简体中文](README.md) · [Windows portable](https://github.com/TonnyRG/AI-Text-Sharpener/releases) · [Windows guide](docs/windows.md) · [Linux setup](#linux) · [Real slide examples](docs/examples.md) · [Report an issue](https://github.com/TonnyRG/AI-Text-Sharpener/issues/new/choose)
 
 Turn a screenshot, an AI-generated slide or an image-based PPTX into **native PowerPoint text boxes** over the original artwork. Studio runs Chinese and English OCR, matches installed fonts and repairs the background behind each line. The desktop app works locally without an API key.
 
@@ -17,7 +17,19 @@ This journal club slide started as [one PNG](docs/images/dna-cover.png). The gre
 
 **Try it without installing Studio.** Open the [Google Colab demo](https://colab.research.google.com/github/TonnyRG/AI-Text-Sharpener/blob/main/examples/image-to-pptx.ipynb) and choose **Run all**. It runs OCR on the public slide in the cloud, changes the top-left course label to “文献精读” and downloads a PPTX. Click the label in PowerPoint to edit it again. Use the local app for private slides.
 
+## More real slides
+
+| [Illustrations](docs/examples.md) | [Icons and columns](docs/examples.md) | [Spectra and text](docs/examples.md) |
+| --- | --- | --- |
+| [![C3aR1](docs/images/cases/cover.jpg)](docs/images/cases/cover.jpg) | [![ADMET](docs/images/cases/admet.jpg)](docs/images/cases/admet.jpg) | [![DNA NMR](docs/images/cases/nmr.jpg)](docs/images/cases/nmr.jpg) |
+
+[Browse the gallery and see the editing steps](docs/examples.md)
+
 ## Quick start
+
+**Windows 10 / 11 x64** · Download `AI-Text-Sharpener-Windows-x64.zip` from [Releases](https://github.com/TonnyRG/AI-Text-Sharpener/releases). Extract everything and double-click `Start Studio.cmd`. Python is included. See the [Windows guide](docs/windows.md).
+
+### Linux
 
 Studio 0.4.0 was tested on Fedora 44 with Python 3.12. On Linux, install Git, Python 3.12 with venv, fontconfig, a browser and fonts covering your input languages. The demo uses both Chinese and English. Initial setup requires internet access.
 

@@ -1,0 +1,64 @@
+name: Windows portable
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*-windows-preview.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Build x64 portable ZIP
+        run: |
+          python -m pip install uv==0.12.13
+          python scripts/build-windows.py
+      - name: Exercise the extracted app in a non-ASCII path
+        shell: pwsh
+        run: |
+          $testDir = Join-Path $env:RUNNER_TEMP '测试 Studio'
+          python -m zipfile -e dist/AI-Text-Sharpener-Windows-x64.zip "$testDir"
+          $python = Join-Path $testDir 'AI-Text-Sharpener-Windows-x64/runtime/python.exe'
+          & $python -X utf8 scripts/smoke-windows.py docs/images/dna-cover.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-x64
+          path: |
+            dist/AI-Text-Sharpener-Windows-x64.zip
+            dist/AI-Text-Sharpener-Windows-x64.zip.sha256
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: portable
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.repository == 'TonnyRG/AI-Text-Sharpener'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows-x64
+      - name: Publish the tested archive as a prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check AI-Text-Sharpener-Windows-x64.zip.sha256
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
+            --title "AI Text Sharpener Studio · Windows x64 预览版" \
+            --notes '下载下方 **AI-Text-Sharpener-Windows-x64.zip**，完整解压后双击 **Start Studio.cmd**。内置 OCR 和 LaTeX 排版，支持可编辑 PPTX。程序未签名。复杂页面需要额外转换组件，详见 [Windows 说明](https://github.com/TonnyRG/AI-Text-Sharpener/blob/main/docs/windows.md)。
+
+          **Windows 10/11 x64** · Extract the full portable ZIP and open **Start Studio.cmd**. Python is included. This preview is unsigned. The adjacent SHA-256 file verifies the archive.' \
+            AI-Text-Sharpener-Windows-x64.zip AI-Text-Sharpener-Windows-x64.zip.sha256

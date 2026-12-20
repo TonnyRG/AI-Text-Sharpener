@@ -1068,7 +1068,7 @@ async function watchJob(id, before=null) {
       if(job.status==='cancelled'){toast(job.message);return;}
       $('saveState').textContent='已保存';
       if(job.download)download(job.download);
-      if(job.saved_path){$('savedPath').value=job.saved_path;$('exportDirectory').value=job.saved_path.slice(0,job.saved_path.lastIndexOf('/'))||'/';$('savedDialog').showModal();}
+      if(job.saved_path){$('savedPath').value=job.saved_path;$('exportDirectory').value=job.saved_directory||$('exportDirectory').value;$('savedDialog').showModal();}
       toast(['analyze_all','export','colors'].includes(job.kind)?job.message:job.warnings?.length?job.warnings.slice(0,2).join('；'):'已完成');
       return;
     }
@@ -1223,12 +1223,13 @@ $('savedPath').onclick=()=>$('savedPath').select();
 
 let locationsRequest=0;
 function highlightLocation(){
-  const path=folderState?.path;
+  const normalize=p=>folderState?.separator==='\\'?p?.replaceAll('\\','/').toLowerCase():p;
+  const currentPath=normalize(folderState?.path);
   let current;
   for(const button of $('folderPlaces').querySelectorAll('[data-path]')){
     button.removeAttribute('aria-current');
-    const target=button.dataset.path;
-    if(path===target||(path?.startsWith(target+'/')&&button.parentNode===$('folderVolumes'))){
+    const target=normalize(button.dataset.path);
+    if(currentPath===target||(currentPath?.startsWith(target.endsWith('/')?target:target+'/')&&button.parentNode===$('folderVolumes'))){
       if(!current||current.dataset.path.length<target.length)current=button;
     }
   }
@@ -1242,7 +1243,7 @@ async function refreshVolumes(){
     if(request!==locationsRequest)return;
     $('folderHome').dataset.path=places.home;
     $('folderDownloads').dataset.path=places.downloads;
-    $('folderRoot').dataset.path='/';
+    $('folderRoot').dataset.path=places.root||'/';
     $('folderVolumes').replaceChildren();
     for(const volume of places.volumes){
       const button=document.createElement('button');
@@ -1282,7 +1283,9 @@ async function loadFolders(path,volume) {
     highlightLocation();
     for(const name of result.folders){
       const button=document.createElement('button');button.textContent=name;
-      button.onclick=()=>loadFolders(result.path.replace(/\/$/,'')+'/'+name);$('folderList').append(button);
+      const sep=result.separator||'/';
+      button.onclick=()=>loadFolders(result.path+(result.path.endsWith(sep)?'':sep)+name);
+      $('folderList').append(button);
     }
     if(!result.folders.length){const empty=document.createElement('p');empty.className='workspace-empty';empty.textContent='无子文件夹';$('folderList').append(empty);}
     if(result.writable===false){
@@ -1358,7 +1361,7 @@ $('folderGo').onclick=()=>loadFolders($('folderPath').value);
 $('folderPath').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();loadFolders($('folderPath').value);}};
 $('folderHome').onclick=()=>loadFolders('~');
 $('folderDownloads').onclick=()=>loadFolders($('folderDownloads').dataset.path||'~');
-$('folderRoot').onclick=()=>loadFolders('/');
+$('folderRoot').onclick=()=>loadFolders($('folderRoot').dataset.path||'/');
 $('folderUp').onclick=()=>loadFolders(folderState?.parent||'~');
 $('chooseFolder').onclick=async()=>{if(await loadFolders($('folderPath').value)){$('exportDirectory').value=folderState.path;$('folderDialog').close();}};
 

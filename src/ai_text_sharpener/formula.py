@@ -10,6 +10,7 @@ import json
 import os
 import subprocess
 import tempfile
+import sys
 import uuid
 from functools import lru_cache
 from pathlib import Path
@@ -20,13 +21,14 @@ import resvg_py
 from lxml import etree
 from PIL import Image
 
+from .locations import data_root
 from .fidelity import crop_evidence, _match
 from .geometry import source_frame, source_position, round_style
 from .typography import svg_document
 
 
 def formula_root():
-    return Path(os.environ.get('XDG_DATA_HOME', str(Path.home()/'.local/share'))) / 'ai-text-sharpener/formula'
+    return data_root() / 'formula'
 
 
 def formula_available():
@@ -123,6 +125,10 @@ def combine_formula_regions(regions, detections, *, protect_prose=True):
 
 
 def runtime_config():
+    if os.name == "nt":
+        bundled = Path(sys.executable).parent / "formula"
+        if (bundled / "node.exe").is_file():
+            return {"node": str(bundled / "node.exe"), "mathjax": str(bundled / "mathjax/package")}
     try:
         return json.loads((formula_root()/'runtime.json').read_text())
     except (OSError, ValueError) as exc:
@@ -136,8 +142,8 @@ def formula_base(latex):
     conf=runtime_config()
     try:
         result=subprocess.run([conf['node'], str(Path(__file__).with_name('mathjax-render.cjs')),
-                               str(formula_root()/'mathjax/package')],
-                              input=json.dumps({'latex':latex}), text=True, capture_output=True, timeout=12)
+                               conf.get('mathjax', str(formula_root()/'mathjax/package'))],
+                              input=json.dumps({'latex':latex}), text=True, encoding="utf-8", capture_output=True, timeout=12)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise ValueError('公式排版失败或超时，请检查公式组件和 LaTeX。') from exc
     if result.returncode:
@@ -188,6 +194,8 @@ def recognize_formula(image, region):
     mask=np.pad(ev['mask'],12)
     normalized=np.uint8(np.clip((1-mask)*255,0,255))
     conf=runtime_config()
+    if "python" not in conf:
+        raise ValueError("此版本支持手动输入 LaTeX，未安装公式图片识别组件。")
     with tempfile.TemporaryDirectory(prefix='sharpener-formula-') as td:
         path=Path(td)/'formula.png';Image.fromarray(normalized).save(path)
         try:

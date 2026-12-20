@@ -42,6 +42,13 @@ def _run(command, timeout, env=None):
 def render_pptx_pages(data: bytes, page_count: int, pages: list[int]) -> dict[int, Image.Image]:
     """Return selected 1-based pages; export hidden slides to preserve indexing."""
     office = shutil.which("libreoffice") or shutil.which("soffice")
+    if not office and os.name == "nt":
+        for key in ("ProgramFiles", "ProgramFiles(x86)"):
+            if os.environ.get(key):
+                candidate = Path(os.environ[key]) / "LibreOffice/program/soffice.com"
+                if candidate.is_file():
+                    office = str(candidate)
+                    break
     pdfinfo, raster = shutil.which("pdfinfo"), shutil.which("pdftoppm")
     if not office or not pdfinfo or not raster:
         raise ValueError("此 PPT 需要转换组件：请安装 LibreOffice Impress 和 Poppler 后重新导入。")

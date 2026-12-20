@@ -8,10 +8,12 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from . import windows
+
 
 def default_export_directory(root):
     try:
-        saved = json.loads((root / "preferences.json").read_text())["export_directory"]
+        saved = json.loads((root / "preferences.json").read_text(encoding="utf-8"))["export_directory"]
         if Path(saved).is_dir():
             return str(Path(saved))
     except (OSError, ValueError, KeyError, TypeError):
@@ -20,6 +22,8 @@ def default_export_directory(root):
 
 
 def downloads_directory():
+    if os.name == "nt":
+        return windows.downloads()
     try:
         selected = subprocess.run(["xdg-user-dir", "DOWNLOAD"], capture_output=True,
                                   text=True, timeout=2, check=True).stdout.strip()
@@ -50,6 +54,9 @@ def _mounted_paths():
 
 
 def folder_locations():
+    if os.name == "nt":
+        return {"home": str(Path.home()), "downloads": downloads_directory(),
+                "root": Path.home().anchor, "volumes": windows.volumes()}
     try:
         volumes = _desktop_volumes()
     except (OSError, subprocess.SubprocessError, ValueError):
@@ -64,6 +71,8 @@ def folder_locations():
 
 
 def mount_folder_volume(volume_id):
+    if os.name == "nt":
+        raise ValueError("请先在文件资源管理器中连接磁盘。")
     if not isinstance(volume_id, str) or not volume_id or len(volume_id) > 256 or "\0" in volume_id:
         raise ValueError("请选择有效磁盘。")
     try:
@@ -87,7 +96,7 @@ def directory_contents(path):
         for entry in entries:
             if not entry.name.startswith(".") and entry.is_dir():
                 folders.append(entry.name)
-    return {"path": str(directory), "parent": str(directory.parent), "home": str(Path.home()),
+    return {"path": str(directory), "separator": os.sep, "parent": str(directory.parent), "home": str(Path.home()),
             "writable": os.access(directory, os.W_OK | os.X_OK),
             "folders": sorted(folders, key=str.casefold)}
 
@@ -116,6 +125,8 @@ def create_export_folder(path, name, protected_root):
     name = name.strip()
     if name in {".", ".."} or any(c in name for c in "/\\\x00\r\n"):
         raise ValueError("请输入单个文件夹名称，不能包含路径分隔符。")
+    if os.name == "nt":
+        windows.validate_name(name)
     directory = parent / name
     try:
         directory.mkdir()
@@ -136,6 +147,8 @@ def export_destination(data, extension, protected_root):
         raise ValueError("文件名不能为空、超过 200 字节或包含路径分隔符。")
     if not name.lower().endswith("." + extension):
         raise ValueError(f"文件名需要以 .{extension} 结尾。")
+    if os.name == "nt":
+        windows.validate_name(name)
     return directory / name
 
 
@@ -152,7 +165,11 @@ def save_export(source, requested, progress=None):
             candidate = requested if number == 0 else requested.with_name(f"{requested.stem} ({number}){requested.suffix}")
             try:
                 # Atomic no-clobber publication on the same filesystem.
-                os.link(temp, candidate)
+                if os.name == "nt":
+                    # Unlike POSIX rename, Windows rename never replaces an existing file.
+                    os.rename(temp, candidate)
+                else:
+                    os.link(temp, candidate)
                 return candidate
             except FileExistsError:
                 continue
@@ -180,7 +197,7 @@ def save_export(source, requested, progress=None):
 def remember_directory(root, directory):
     fd, temp = tempfile.mkstemp(dir=root, suffix=".tmp")
     try:
-        with os.fdopen(fd, "w") as output:
+        with os.fdopen(fd, "w", encoding="utf-8") as output:
             json.dump({"export_directory": str(directory)}, output, ensure_ascii=False)
         os.replace(temp, root / "preferences.json")
     finally:

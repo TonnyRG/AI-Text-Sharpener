@@ -388,6 +388,7 @@ class Studio:
                 if payload["_destination"]:
                     saved_path = save_export(target, payload["_destination"], progress)
                     self.job["saved_path"] = str(saved_path)
+                    self.job["saved_directory"] = str(saved_path.parent)
                     try:
                         remember_directory(self.store.root, saved_path.parent)
                     except OSError:

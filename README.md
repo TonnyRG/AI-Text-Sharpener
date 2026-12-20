@@ -7,7 +7,7 @@
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/TonnyRG/AI-Text-Sharpener/blob/main/examples/image-to-pptx.ipynb)
 [![Tests](https://github.com/TonnyRG/AI-Text-Sharpener/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/TonnyRG/AI-Text-Sharpener/actions/workflows/tests.yml)
 
-[本机安装](#快速开始) · [真实案例](docs/examples.md) · [使用手册](docs/guide.md) · [反馈问题](https://github.com/TonnyRG/AI-Text-Sharpener/issues/new/choose)
+[Windows 便携版](https://github.com/TonnyRG/AI-Text-Sharpener/releases) · [使用说明](docs/windows.md) · [Linux 安装](#linux) · [真实案例](docs/examples.md) · [使用手册](docs/guide.md) · [反馈问题](https://github.com/TonnyRG/AI-Text-Sharpener/issues/new/choose)
 
 [![文献汇报封面在 Studio 中的重绘效果，十个绿色框对应可单独调整的文字区域，右侧插图保留](docs/images/dna-reviewed.png)](docs/examples.md)
 
@@ -19,7 +19,19 @@
 
 **想试着改一次？** 用 [Google Colab 运行示例](https://colab.research.google.com/github/TonnyRG/AI-Text-Sharpener/blob/main/examples/image-to-pptx.ipynb)，选择「运行全部」。它会在云端识别这张公开封面，把左上角的课程名换成「文献精读」，并下载 PPTX。用 PowerPoint 选中课程名，就能继续改。处理私人文件请用本机版。
 
+## 更多真实案例
+
+| [科研插图](docs/examples.md#插图与双色标注--illustrated-slides) | [图标与分栏](docs/examples.md#图标与分栏--icons-and-columns) | [谱图与正文](docs/examples.md#谱图与正文--spectra-beside-editable-text) |
+| --- | --- | --- |
+| [![C3aR1](docs/images/cases/cover.jpg)](docs/images/cases/cover.jpg) | [![ADMET](docs/images/cases/admet.jpg)](docs/images/cases/admet.jpg) | [![DNA NMR](docs/images/cases/nmr.jpg)](docs/images/cases/nmr.jpg) |
+
+[查看全部案例和编辑前后的对比](docs/examples.md)
+
 ## 快速开始
+
+**Windows 10 / 11 x64**　从 [Releases](https://github.com/TonnyRG/AI-Text-Sharpener/releases) 下载 `AI-Text-Sharpener-Windows-x64.zip`，完整解压后双击 `Start Studio.cmd`。无需另装 Python。详见 [Windows 说明](docs/windows.md)。
+
+### Linux
 
 Studio 0.4.0 已在 Fedora 44 和 Python 3.12 上验证。以下命令适用于 Linux，需要 Git、Python 3.12（含 venv）、fontconfig、浏览器和中英文字体。首次安装需联网。
 

@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import io
 import math
+import os
 import re
 import subprocess
 from functools import lru_cache
@@ -24,12 +25,14 @@ from PIL import Image
 from .inline_math import has_inline_math, mixed_layout, plain_characters, split_inline_math, validate_text
 
 
-@lru_cache(maxsize=1)
-def font_catalog() -> dict[str, dict]:
+def _font_faces():
+    if os.name == "nt":
+        from .windows import font_faces
+        yield from font_faces()
+        return
     output = subprocess.check_output(
         ["fc-list", "-f", "%{file}|%{family}|%{style}|%{index}\n"], text=True,
     )
-    result = {}
     for line in output.splitlines():
         parts = line.split("|")
         if len(parts) != 4:
@@ -40,8 +43,14 @@ def font_catalog() -> dict[str, dict]:
         # Only expose base faces; static weight files remain distinct entries.
         if index >= 65536 or Path(path).suffix.lower() not in {".ttf", ".ttc", ".otf"}:
             continue
+        yield path, index, family.split(","), style
+
+
+@lru_cache(maxsize=1)
+def font_catalog() -> dict[str, dict]:
+    result = {}
+    for path, index, aliases, style in _font_faces():
         key = hashlib.sha256(f"{path}:{index}".encode()).hexdigest()[:16]
-        aliases = family.split(",")
         family = aliases[0]
         style = style.split(",")[0] or "Regular"
         result[key] = {"id": key, "path": path, "index": index, "family": family, "aliases": aliases,

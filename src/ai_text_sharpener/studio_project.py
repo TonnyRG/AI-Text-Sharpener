@@ -32,13 +32,10 @@ from .inline_math import region_has_inline_math, validate_text
 
 from .retouch import retouch_background
 from .notes import copy_notes
+from .locations import data_root
 from .ppt_vectors import add_vector_page
 
 MAX_PIXELS = 40_000_000
-
-
-def data_root() -> Path:
-    return Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share"))) / "ai-text-sharpener"
 
 
 class StudioStore:
@@ -52,7 +49,7 @@ class StudioStore:
         return self.root / "projects" / project_id
 
     def load(self, project_id, *, editable=False):
-        project = json.loads((self.directory(project_id) / "project.json").read_text())
+        project = json.loads((self.directory(project_id) / "project.json").read_text(encoding="utf-8"))
         for page in project['pages']:
             changed = [normalize_style(r) for r in page['regions']]
             if editable:
@@ -68,7 +65,7 @@ class StudioStore:
         # Atomic replacement prevents partial JSON on interruption.
         fd, name = tempfile.mkstemp(dir=target.parent, suffix=".tmp")
         try:
-            with os.fdopen(fd, "w") as handle:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
                 json.dump(project, handle, ensure_ascii=False, indent=2)
             os.replace(name, target)
         finally:
@@ -78,7 +75,7 @@ class StudioStore:
         items = []
         for path in (self.root / ("trash" if trashed else "projects")).glob("*/project.json"):
             try:
-                doc = json.loads(path.read_text())
+                doc = json.loads(path.read_text(encoding="utf-8"))
                 items.append({"id": doc["id"], "name": doc["name"],
                               "updated": doc["updated"], "revision": doc["revision"], "pages": len(doc["pages"])})
             except (ValueError, KeyError, OSError):
