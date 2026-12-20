@@ -1,6 +1,6 @@
 # AI Text Sharpener
 
-**把 AI 纯生图方式生成 PPT 里的文字转成矢量可编辑的文字。**
+**将 AI 用纯生图方式生成的 PPT 里的文字转成矢量可编辑的文字。**
 
 [Windows 下载](https://github.com/TonnyRG/AI-Text-Sharpener/releases) · [Linux 安装](#linux) · [快速开始](#快速开始) · [使用手册](docs/guide.md) · [English](README.en.md)
 
@@ -12,6 +12,8 @@
 
 AI Text Sharpener 旨在解决这一问题。通过文字识别、字体匹配和背景修复，将图片中的文字重新绘制为可编辑的 PowerPoint 文本框，同时尽可能保留原有的版式和视觉风格。在此基础上，还能实现诸如文字内容的编辑，文字样式的修改等一系列功能。
 
+以下几组图片，展示了 AI 直接制作 PPT 与 AI 使用生图模型制作 PPT 的效果差异。
+
 | AI 直接制作 PPT | AI 整页生图 |
 | --- | --- |
 | [<img src="docs/images/workflow/receptor-direct.png" width="480" alt="受体示意图用椭圆、矩形和箭头表示分子间的关系">](docs/images/workflow/receptor-direct.png) | [<img src="docs/images/workflow/receptor-image.png" width="480" alt="整页生图展示配体、跨膜受体和膜下蛋白的不同形态">](docs/images/workflow/receptor-image.png) |
@@ -20,7 +22,7 @@ AI Text Sharpener 旨在解决这一问题。通过文字识别、字体匹配�
 | [<img src="docs/images/workflow/bret-direct.png" width="480" alt="用几何形状表示两种 BRET 检测中的标签位置">](docs/images/workflow/bret-direct.png) | [<img src="docs/images/workflow/bret-image.png" width="480" alt="用分子插图和发光标记展示两种 BRET 检测">](docs/images/workflow/bret-image.png) |
 | [<img src="docs/images/workflow/admet-direct.png" width="480" alt="用五个首字母表示 ADMET 的五项性质">](docs/images/workflow/admet-direct.png) | [<img src="docs/images/workflow/admet-image.png" width="480" alt="五个首字母分别配有对应图标">](docs/images/workflow/admet-image.png) |
 
-*右栏选自用生图模型制作的汇报。左栏由 AI 参照右栏的内容和布局，用 PptxGenJS 和 PowerPoint 原生形状制作。*
+*左栏由 AI 直接用 PptxGenJS 和 PowerPoint 原生形状制作。右栏用生图模型制作。*
 
 ## 画面选好了，文字还要改
 
