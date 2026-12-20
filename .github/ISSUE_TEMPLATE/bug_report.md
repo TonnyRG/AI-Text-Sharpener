@@ -1,5 +1,5 @@
 ---
-name: Bug report
+name: Bug report · 问题反馈
 about: Report a problem in the OCR / editor / pipeline
 title: ''
 labels: bug
@@ -18,8 +18,11 @@ A clear description of the problem.
 **Environment**
 - OS:
 - Python version:
-- PaddlePaddle: CPU / GPU
+- Studio version or commit:
+- Input and export formats (for PPTX, editable text or outlines):
 - Editor browser (if applicable):
 
 **Logs / screenshots**
-Paste editor console output or terminal traceback; attach a redacted input image or review JSON if relevant.
+Share only the relevant error and a small, anonymized crop if possible. Remove names, paths and sensitive content.
+
+可以用中文描述。请只附脱敏后的局部截图，避免上传完整工作区和私人文件。

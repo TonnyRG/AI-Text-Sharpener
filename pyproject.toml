@@ -1,7 +1,8 @@
 [project]
 name = "ai-text-sharpener"
 version = "0.4.0"
-description = "Replace blurry text in AI-generated images with crisp vector text"
+description = "Convert screenshots and AI-generated slides to editable PowerPoint text boxes with local OCR and font matching"
+keywords = ["ocr", "image-to-pptx", "powerpoint", "font-matching", "rapidocr", "svg"]
 requires-python = ">=3.11"
 authors = [{name = "Li Nanzun", email = "licolinsr@gmail.com"}]
 license = {text = "Apache-2.0"}
@@ -18,6 +19,12 @@ dependencies = [
     "onnxruntime>=1.20,<2",
     "pywin32>=306; platform_system == 'Windows'",
 ]
+
+[project.urls]
+Repository = "https://github.com/TonnyRG/AI-Text-Sharpener"
+Documentation = "https://github.com/TonnyRG/AI-Text-Sharpener/blob/main/docs/guide.md"
+Examples = "https://github.com/TonnyRG/AI-Text-Sharpener/blob/main/docs/examples.md"
+Issues = "https://github.com/TonnyRG/AI-Text-Sharpener/issues"
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0.0", "pytest-cov>=4.1.0"]

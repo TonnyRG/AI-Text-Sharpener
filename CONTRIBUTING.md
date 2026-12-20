@@ -1,72 +1,45 @@
-# Contributing to AI Text Sharpener
+# Contributing to AI Text Sharpener Studio
 
-Thanks for the interest! This project replaces blurry text in AI-generated images with crisp vector text and lets users hand-edit the result through a local browser editor. Contributions of all sizes are welcome.
+Good first contributions include a small reproducible OCR case, clearer installation steps or an export regression test. [Open an issue](https://github.com/TonnyRG/AI-Text-Sharpener/issues/new/choose) in English or Chinese. Remove personal details from any examples.
 
-## Quick start
+## Run Studio on Linux
+
+Start with the [system requirements](README.en.md#quick-start). Install Node.js for browser logic tests. The default Studio uses RapidOCR. Only the [legacy workflow](docs/legacy-workflow.md) needs the optional PaddleOCR dependencies.
 
 ```bash
 git clone https://github.com/<your-fork>/AI-Text-Sharpener.git
 cd AI-Text-Sharpener
-python -m venv .venv
-.venv\Scripts\activate            # Windows
-# source .venv/bin/activate       # Linux / macOS
-pip install -e ".[dev]"
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[dev]"
+python -m ai_text_sharpener.studio
 ```
 
-PaddlePaddle is heavy. On Windows + CPU the default `paddlepaddle` works. On Linux/macOS or with a GPU, follow the [PaddlePaddle install guide](https://www.paddlepaddle.org.cn/install/quick) and pick the matching wheel.
-
-If you hit `AttributeError: ConvertPirAttribute2RuntimeAttribute` on Windows-CPU, set:
+## Check your changes
 
 ```bash
-set FLAGS_use_mkldnn=0
-set PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK=True
+python -m pytest -q -rs
+node --check src/ai_text_sharpener/web/app.js
+node --test tests/*.test.cjs
 ```
 
-## Running tests
+See the [CI setup](.github/workflows/tests.yml) for fonts and slide rendering tools. Some tests skip when optional sample files or fonts are missing.
 
-```bash
-pytest
-```
+For a manual check, import the [public cover](docs/images/dna-cover.png), change its course label, export an editable PPTX and open it in a presentation editor. Verify that the new label is editable and the old one is gone. Keep exported decks, private workspaces and installed fonts out of Git.
 
-All 40 tests should pass in <30 s. Tests that touch PaddleOCR (`tests/test_detect.py`) are the slow ones; the rest are fast unit tests.
+## Where to start
 
-## Project layout
-
-```
-src/ai_text_sharpener/
-  cli.py            # `ai-text-sharpener` command
-  pipeline.py       # analyze_image + render_review_document
-  detect.py         # PaddleOCR wrapper
-  erase.py          # soft-erase original text
-  style.py          # color + font-size extraction
-  merge.py          # merge OCR fragments on the same line
-  rasterize.py      # SVG → PNG via resvg
-  svg_gen.py        # SVG text overlay generation
-  review.py         # ReviewDocument / EditableRegion / TextSpan dataclasses
-  project.py        # multi-slide review project manifest
-  fonts.py          # font discovery + grouping
-  editor.py         # local browser editor (single-file HTML + HTTP handler)
-  ppt_import.py     # PPT → review project (Windows COM)
-  ppt_export.py     # review project → flat-image PPTX
-```
-
-## How the editor works
-
-`editor.py` is one big file: ~1500 lines of inline HTML + JavaScript served by a `ThreadingHTTPServer`. State lives in the browser as a single `state` object mirroring `ReviewDocument`. Server endpoints:
-
-- `GET /api/state` — current review JSON for the active slide
-- `POST /api/review` — save JSON only (cheap; what auto-save uses)
-- `POST /api/render` — save + render (PNG + SVG)
-- `POST /api/redetect` — re-run OCR and merge new regions
-- `POST /api/autofit` — shrink font sizes that overflow bboxes
-- `POST /api/export-ppt` — flat-image PPTX of all slides
-- `GET /api/fonts` — discovered system + imported fonts
-- `GET /fonts/<name>` — serve a user-imported font for `@font-face`
-- `GET /image` / `/image-rendered` — source image or rendered PNG (with auto-render-if-stale)
+| Area | Under `src/ai_text_sharpener/` |
+| --- | --- |
+| Local server, OCR and job queue | `studio.py` |
+| Browser editor | `web/` |
+| Font matching and background repair | `typography.py`, `fidelity.py` |
+| Project storage, import and export | `studio_project.py` |
+| Editable and outlined PowerPoint export | `ppt_text.py`, `ppt_vectors.py` |
 
 ## Conventions
 
-- **Don't break existing review JSON.** All `EditableRegion` fields have defaults; new fields go via `data.get(...)` in `from_dict`.
+- **Preserve existing Studio workspaces and legacy review JSON.** All `EditableRegion` fields have defaults; new fields go via `data.get(...)` in `from_dict`.
 - **No new render-side dependencies without discussion.** resvg-py is the rasterizer; switching would touch the whole pipeline.
 - **Editor features should mirror PowerPoint / Figma where possible.** The project's design direction is "feels like PPT, but for AI image text fixup." Avoid bespoke gestures.
 - **Tests first for non-trivial logic.** The fonts / pipeline / review modules have unit tests; mirror that for new code.
@@ -75,9 +48,8 @@ src/ai_text_sharpener/
 
 1. Fork and branch off `main`.
 2. Keep PRs focused — one feature or fix per PR.
-3. Run `pytest` locally; CI will also run it.
-4. If your change is user-visible (new button, new endpoint, new CLI flag), update `README.md` accordingly.
-5. Add yourself to a CONTRIBUTORS section if you'd like attribution.
+3. Run the checks above and report any skips.
+4. If your change is user-visible (new button, new endpoint, new CLI flag), update both READMEs or the relevant section of the user guide.
 
 ## Reporting bugs
 

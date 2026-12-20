@@ -1,12 +1,23 @@
-# AI Text Sharpener Studio · 文字重绘
+# AI Text Sharpener · 图片转可编辑 PPT
 
-**把图片里的字变成 PowerPoint 里能改的文本框。** 导入 AI 生成的幻灯片、截图或图片式 PPTX，在本机识别中英文、匹配字体、擦除旧字，再把校对后的文字放回原位。无需 API Key，处理时图片留在本机。
+**Turn screenshots and AI-generated slides into editable PowerPoint text boxes.** [English](README.en.md)
 
-[English](README.en.md) · [快速开始](#快速开始) · [使用手册](docs/guide.md) · [验证记录](docs/studio-validation.md)
+把一整张幻灯片图片拖进 Studio，识别中英文、匹配字体、擦掉旧字，再导出能在 PowerPoint 里逐行修改的 PPTX。支持 PNG、JPG 和图片式 PPTX。桌面版在本机运行，无需 API Key。
 
-![同一区域从模糊原图到自动重绘，再把“从字形，到排版”改成“从图片，到文字”](docs/images/comparison.png)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/TonnyRG/AI-Text-Sharpener/blob/main/examples/image-to-pptx.ipynb)
+[![Tests](https://github.com/TonnyRG/AI-Text-Sharpener/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/TonnyRG/AI-Text-Sharpener/actions/workflows/tests.yml)
 
-这是 Studio 内置的模糊测试页。中间是自动识别和重绘的结果，右侧手动改了三行字。点开查看整页的 [原图](docs/images/original.png)、[自动重绘](docs/images/redrawn.png) 和 [改字结果](docs/images/edited.png)。
+[本机安装](#快速开始) · [真实案例](docs/examples.md) · [使用手册](docs/guide.md) · [反馈问题](https://github.com/TonnyRG/AI-Text-Sharpener/issues/new/choose)
+
+[![文献汇报封面在 Studio 中的重绘效果，十个绿色框对应可单独调整的文字区域，右侧插图保留](docs/images/dna-reviewed.png)](docs/examples.md)
+
+这张文献汇报封面原本是[一张 PNG](docs/images/dna-cover.png)。绿色框只在编辑时显示。下面两张截图来自同一个位置，汇报者把「研究者用一维氢谱」改成了「¹H NMR」。
+
+| 原图 | 重绘后手动改字 |
+| --- | --- |
+| ![原图中的研究者用一维氢谱](docs/images/before.png) | ![改为带上标的 ¹H NMR](docs/images/after.png) |
+
+**想试着改一次？** 用 [Google Colab 运行示例](https://colab.research.google.com/github/TonnyRG/AI-Text-Sharpener/blob/main/examples/image-to-pptx.ipynb)，选择「运行全部」。它会在云端识别这张公开封面，把左上角的课程名换成「文献精读」，并下载 PPTX。用 PowerPoint 选中课程名，就能继续改。处理私人文件请用本机版。
 
 ## 快速开始
 
@@ -20,11 +31,13 @@ python3.12 -m venv .venv
 .venv/bin/python -m ai_text_sharpener.studio
 ```
 
-打开 <http://127.0.0.1:8766>，用内置示例试一次。
+打开 <http://127.0.0.1:8766>，可直接用上面的[封面原图](docs/images/dna-cover.png)试一次。
 
-1. 点击 **加载测试示例**，再点 **识别本页**。多页文件可用 **批量识别**。
-2. 切换 **原图 / 重绘** 对照检查。选中「从字形，到排版」，把它改成「从图片，到文字」，按需调整字体、字距或位置。
-3. 点击 **导出…**，选择 **PPTX → 可编辑文字**。用 PowerPoint 打开导出的文件，再试着改一次标题。
+1. 拖入封面原图，再点 **识别本页**。多页文件可用 **批量识别**。
+2. 切换 **原图 / 重绘** 对照检查。选中「现代分析测试技术」，把它改成「文献精读」，按需调整字体、字距或位置。
+3. 点击 **导出…**，选择 **PPTX → 可编辑文字**。用 PowerPoint 打开导出的文件，再试着改一次课程名。
+
+[![在 Studio 里校对 DNA 数据表的标题和温度符号](docs/images/studio.png)](docs/examples.md)
 
 ## 选择导出格式
 
@@ -43,6 +56,8 @@ python3.12 -m venv .venv
 
 [完整手册](docs/guide.md)涵盖桌面安装、局部识别、批量复核、公式、快捷键和项目备份。开发者可查看[贡献指南](CONTRIBUTING.md)和[旧版命令行工作流](docs/legacy-workflow.md)。
 
-遇到识别或导出问题，欢迎[提交 Issue](https://github.com/TonnyRG/AI-Text-Sharpener/issues/new)，附上系统版本、操作步骤和脱敏后的局部截图。
+遇到识别或导出问题，欢迎[提交 Issue](https://github.com/TonnyRG/AI-Text-Sharpener/issues/new/choose)，附上系统版本、操作步骤和脱敏后的局部截图。
 
-[Apache License 2.0](LICENSE)
+如果它帮你省下了重新排版的时间，欢迎在 [GitHub](https://github.com/TonnyRG/AI-Text-Sharpener) 点个 Star。
+
+[Apache License 2.0](LICENSE) · [验证记录](docs/studio-validation.md)
