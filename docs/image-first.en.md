@@ -2,11 +2,11 @@
 
 [Home](../README.en.md) · [简体中文](image-first.md) · [Source PNG](https://raw.githubusercontent.com/TonnyRG/AI-Text-Sharpener/main/docs/images/dna-cover.png) · [Run in Colab](https://colab.research.google.com/github/TonnyRG/AI-Text-Sharpener/blob/main/examples/image-to-pptx.ipynb)
 
-This example uses the cover from one of my journal club talks. If you already have an image or an image-based PPTX, [skip to step 3](#studio).
+This example uses the cover of a journal club presentation on DNA i-motifs. If you already have an image or an image-based PPTX, [skip to step 3](#studio).
 
 ## 1. Prepare the text
 
-I used the paper’s main finding as the Chinese headline and included the English title and citation below it. That left the right half of the slide for the cell illustration.
+The Chinese headline summarizes the paper’s main finding. The English title and citation appear below it, leaving the right half of the slide for the cell illustration.
 
 [![Original journal club cover](images/dna-cover.png)](images/dna-cover.png)
 

@@ -2,7 +2,7 @@
 
 [返回首页](../README.md) · [English](image-first.en.md) · [下载示例原图](https://raw.githubusercontent.com/TonnyRG/AI-Text-Sharpener/main/docs/images/dna-cover.png) · [在线运行示例](https://colab.research.google.com/github/TonnyRG/AI-Text-Sharpener/blob/main/examples/image-to-pptx.ipynb)
 
-下面是我做文献汇报时用的一张封面。已有图片或图片式 PPTX，可以[从第 3 步开始](#studio)。
+本例使用一张 DNA i-motif 文献汇报封面。已有图片或图片式 PPTX 可[从第 3 步开始](#studio)。
 
 ## 1. 整理每页的文字
 

@@ -2,11 +2,9 @@
 
 [简体中文](README.md) · [Prompts and walkthrough](docs/image-first.en.md) · [Windows portable](https://github.com/TonnyRG/AI-Text-Sharpener/releases) · [Linux setup](#linux) · [Try in Colab](https://colab.research.google.com/github/TonnyRG/AI-Text-Sharpener/blob/main/examples/image-to-pptx.ipynb) · [Gallery](docs/examples.md)
 
-When I’m making slides for journal club, I often prefer the illustrations I get by asking an image model to draw the whole slide. The cover on the right is one example.
+An image model can draw a complete slide with illustrations, headings and body text. PowerPoint treats the result as a single picture. Individual words can’t be edited, and the lettering can look blurry when enlarged.
 
-The lettering gets blurry when I zoom in. And if I want to change the course name, all I can select in PowerPoint is the entire picture.
-
-That’s why I built AI Text Sharpener. It removes the lettering from the image and puts editable PowerPoint text boxes in its place.
+AI Text Sharpener recognizes the text, matches the font and size, and places editable PowerPoint text boxes over the original artwork.
 
 | PowerPoint shapes and text | Full-slide AI image |
 | --- | --- |
@@ -28,13 +26,13 @@ In the exported slide, the course name at the top left now reads “文献精读
 
 [Original PNG](docs/images/dna-cover.png) · [Image prompt and walkthrough](docs/image-first.en.md) · [Generate the sample PPTX in Colab](https://colab.research.google.com/github/TonnyRG/AI-Text-Sharpener/blob/main/examples/image-to-pptx.ipynb)
 
-## Other slides from my talks
+## More slide examples
 
 | [Scientific illustrations](docs/examples.md#插图与双色标注--illustrated-slides) | [Icons and columns](docs/examples.md#图标与分栏--icons-and-columns) | [Spectra and text](docs/examples.md#谱图与正文--spectra-beside-editable-text) |
 | --- | --- | --- |
 | [![C3aR1 and its ligands](docs/images/cases/cover.jpg)](docs/images/cases/cover.jpg) | [![Five ADMET icons](docs/images/cases/admet.jpg)](docs/images/cases/admet.jpg) | [![NMR traces beside editable commentary](docs/images/cases/nmr.jpg)](docs/images/cases/nmr.jpg) |
 
-On the right, I kept the published spectra intact and redrew the surrounding text. [More examples and sources](docs/examples.md)
+The slide on the right keeps the published spectra intact. The surrounding text is editable. [More examples and sources](docs/examples.md)
 
 ## Quick start
 

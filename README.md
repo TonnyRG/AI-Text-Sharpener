@@ -2,17 +2,15 @@
 
 [English](README.en.md) · [生图提示词与教程](docs/image-first.md) · [Windows 便携版](https://github.com/TonnyRG/AI-Text-Sharpener/releases) · [Linux 安装](#linux) · [在线试用](https://colab.research.google.com/github/TonnyRG/AI-Text-Sharpener/blob/main/examples/image-to-pptx.ipynb) · [使用手册](docs/guide.md)
 
-我做文献汇报时，发现有些页让 AI 直接画出来，比让它生成 PPTX 好看得多。下面这张封面，我就更喜欢右边那版。
+用生图模型制作 PPT，可以把插图、标题和正文一起排在一张图里。导入 PowerPoint 后，整页只能作为一张图片选中，文字放大后也容易发糊。
 
-可整页都是一张图，字放大了有点糊，连改个课名都得先把原来的字盖住。
-
-最初写这个工具是为了把字变清楚。后来加了可编辑导出，现在可以保留原图的插画和排版，直接在 PowerPoint 里改字。
+AI Text Sharpener 识别图中的文字，匹配字体、字号和位置，再将文字导出为可编辑的 PowerPoint 文本框。插图保留在背景里。
 
 | 用 PptxGenJS 排版 | 用生图模型画整页 |
 | --- | --- |
 | [<img src="docs/images/workflow/native.png" width="480" alt="原生 PPTX 封面，右边的细胞由几何形状组成">](docs/images/workflow/native.png) | [<img src="docs/images/dna-cover.png" width="480" alt="整页生图封面，细胞膜延伸到页边，折叠的 DNA 与细胞器融入同一幅插图">](docs/images/dna-cover.png) |
 
-左图是为对比做的，文字和插图都能编辑。右图是我汇报时用的 PNG。两页的文字相同。
+两张封面的文字相同。左图用 PowerPoint 的文本框和几何形状复刻，右图是文献汇报使用的整页 PNG。
 
 ## 重绘效果
 
