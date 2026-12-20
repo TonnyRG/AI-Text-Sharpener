@@ -2,21 +2,25 @@
 
 [Home](../README.en.md) · [简体中文](image-first.md) · [Source PNG](https://raw.githubusercontent.com/TonnyRG/AI-Text-Sharpener/main/docs/images/dna-cover.png) · [Run in Colab](https://colab.research.google.com/github/TonnyRG/AI-Text-Sharpener/blob/main/examples/image-to-pptx.ipynb)
 
-For this journal club cover, the illustration needs a cell membrane, a folded strand of DNA and several organelles. Drawing each element in PowerPoint takes time. An image model can draw the whole scene and lay out the text in one pass. AI Text Sharpener then turns the lettering into editable text boxes.
+This journal club cover combines a bilingual title, a citation and a cell illustration. PowerPoint text boxes make the wording easy to revise, but drawing a cell membrane, organelles and folded DNA from basic shapes takes time.
+
+An image generator can compose the entire cover in one pass. The text then becomes part of the picture. This tutorial shows how to turn it back into PowerPoint text boxes while keeping the illustration intact.
 
 | PowerPoint shapes and text boxes | Full slide from an image generator |
 | --- | --- |
 | [<img src="images/workflow/native.png" width="480" alt="A cell built from PowerPoint shapes">](images/workflow/native.png) | [<img src="images/dna-cover.png" width="480" alt="A bilingual cover with a detailed cell illustration">](images/dna-cover.png) |
 
-The left slide is a PptxGenJS recreation of the image on the right, using the same text, colors and layout. This tutorial uses the right image. Already have an image, PDF or image-based PPTX? [Skip to step 3](#studio).
+These are two ways of making the cover. The left slide uses PptxGenJS to reproduce the wording, colors and layout of the image on the right. The steps below use the right image.
 
-## 1. Prepare the text
+If you already have an image, PDF or image-based PPTX, [skip to step 3](#studio).
 
-The Chinese headline summarizes the paper’s main finding. The English title and citation appear below it, leaving the right half of the slide for the cell illustration.
+## 1. Plan the content and layout
 
-## 2. Generate a landscape image
+The Chinese headline summarizes the paper’s main finding. The original English title, a short description of the method and a citation appear below it. Keeping the text on the left leaves room for the illustration and reduces the risk of disturbing fine details when removing the original lettering.
 
-Use your preferred image generator and save the result as a PNG. This prompt adapts the bilingual cover for a talk in English.
+## 2. Generate the cover
+
+Give the image model the layout instructions and the exact text together. This prompt uses the bilingual wording from the sample. The generated artwork will vary.
 
 ```text
 Draw one complete 16:9 presentation cover as a single landscape image.
@@ -28,51 +32,58 @@ strand in the center and a few organelles around it. Keep the art clear of the t
 Use a bold navy title. Highlight “DNA i-motif” and the course label in teal.
 Set the following lines exactly as written. Add no other text.
 
-Modern Analytical Techniques
+现代分析测试技术
 
-In-cell NMR suggests that
-DNA i-motif levels are strongly
-depleted in living human cells
+细胞内核磁共振研究揭示
+人源活细胞中 DNA i-motif
+结构的形成受限
 
-The study followed five DNA models
-in living cells at 37 °C.
+In-cell NMR suggests that DNA i-motif levels
+are strongly depleted in living human cells
+
+研究者用一维氢谱追踪五种 DNA 模型，
+比较它们在 37 ℃ 活细胞中的折叠状态。
 
 Pavlína Víšková et al.   Nature Communications 15, 1992 (2024)
 DOI 10.1038/s41467-024-46221-y
 ```
 
-Save the original PNG. For a deck, reuse the palette and illustration style across prompts, generate one page at a time and number the files `01.png`, `02.png`, `03.png`.
+Save the original PNG. To follow the remaining steps with the exact same image, [download the sample cover](https://raw.githubusercontent.com/TonnyRG/AI-Text-Sharpener/main/docs/images/dna-cover.png).
 
-For experimental results, leave space and insert the actual plot in PowerPoint after export. If the image already contains the original plot, use **保留原图** in Studio to leave it intact. Check citations and scientific illustrations against the [paper](https://doi.org/10.1038/s41467-024-46221-y).
+For slides with experimental data, leave space for the original plots and insert them in PowerPoint after export. Check illustrations and citations against the [paper](https://doi.org/10.1038/s41467-024-46221-y).
 
 <a id="studio"></a>
 
 ## 3. Recognize and review the text
 
-1. [Launch Studio](../README.en.md#quick-start), drag in the [original bilingual PNG](images/dna-cover.png) and click **识别本页** (recognize this page).
-2. Switch to **重绘** (redrawn). Select the green course label at the top left. In **文字内容** (text), replace “现代分析测试技术” with “文献精读”. Hold the comparison button to check for traces of the old text.
-3. Check names, units, capitalization and the DOI against the source. If you changed a font, check the line still fits.
-4. Select **保留原图** to preserve labels inside an illustration. Use **框选识别** to pick up a missed line.
+1. [Launch Studio](../README.en.md#quick-start), drag in the cover and choose **识别本页** (recognize this page). Switch to **重绘** to see the editable regions outlined in green.
+2. Select the green course name at the top left. In **文字编辑 → 内容**, replace “现代分析测试技术” with “文献精读”. The new label is shorter, so check the space after it for traces of the original lettering.
+3. Hold the comparison button next to **重绘** to see the original image. Release it to review your changes. Check author names, accents, temperatures and the DOI against the paper.
+4. Use **框选识别** to scan a missed line. To keep a label inside the illustration unchanged, select its box and choose **保留原图**.
 
-The screenshot shows a separate edit to the same cover. “¹H NMR” replaces a phrase in the body text. The green outlines only appear in the editor.
+The screenshot shows a different edit to the same cover. The course name is unchanged, and “¹H NMR” replaces a phrase in the body text.
 
 [![Green text boxes on the left, intact artwork on the right](images/dna-reviewed.png)](examples.md)
 
-## 4. Export an editable PPTX
+## 4. Export and check the PPTX
 
-Choose **导出 → 当前页 → PPTX → 可编辑文字** (export current page with editable text). Open the new file in PowerPoint and click “文献精读” to edit the course name.
+Choose **导出 → 当前页 → PPTX → 可编辑文字**. Open the new file in PowerPoint and confirm that you can edit the course label independently. The green outlines only appear in Studio.
 
-If PowerPoint selects only a picture, check whether you kept the original pixels or exported outlines. If the layout shifts on another computer, compare the installed fonts. An outlined copy keeps the lettering fixed for presentations.
+If the label remains part of the picture, check whether **保留原图** is active for that region. If the letters stay sharp but you cannot type over them, check whether you exported outlines (**矢量轮廓**). Return to the project and export again with editable text (**可编辑文字**).
 
-## 5. Batch processing
+## 5. Process the rest of the deck
 
-1. Click **＋** below a thumbnail to insert more images. Drag to reorder them. You can also import an image-based PPTX directly.
-2. Choose **批量识别 → 仅处理未完成页面** to skip pages you already reviewed.
-3. Open **集中复核** to inspect flagged regions, then check key numbers on each slide.
-4. Choose **导出 → 全部页面 → PPTX → 可编辑文字** to export all pages.
+For a consistent look, reuse the palette and illustration style across slides. Save the images in order as `01.png`, `02.png`, `03.png`. You can also import an image-based PPTX directly.
 
-[Explore real slides](examples.md) · [Studio manual in Chinese](guide.md)
+1. Click **＋** below the current thumbnail to insert more pages. Drag the thumbnails to reorder them.
+2. To keep the edits on your cover, choose **批量识别 → 仅处理未完成页面**. Rescanning every page replaces manual changes.
+3. Open **集中复核** to inspect overlaps, text outside the slide and uncertain readings. Check the important numbers on every page.
+4. Choose **导出 → 全部页面 → PPTX → 可编辑文字** to save the entire deck.
 
 ## How the README close-ups were made
 
-For the close-ups, one PPTX contains the original 3200 × 1800 PNG. The other comes from running the [sample code](../examples/image-to-pptx.ipynb) locally and changing the course name. The exported file contained 10 text boxes. Both slides were exported to PDF with lossless image compression in LibreOffice Impress. The same area was rendered at 600 dpi without extra sharpening. Fonts and layout can vary across systems.
+Both slides started with the same 3200 × 1800 PNG. One PPTX contained the image directly. The other came from running the [sample code](../examples/image-to-pptx.ipynb) locally and changing the course label. It contained 10 editable text boxes. The comparison uses four characters from the title, which remained identical in wording.
+
+Both slides were exported to PDF with lossless image compression in LibreOffice Impress. The same area was rendered at 600 dpi without extra sharpening. Fonts and layout can vary across computers.
+
+[More examples](examples.md) · [Studio manual in Chinese](guide.md)

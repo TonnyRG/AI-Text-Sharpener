@@ -1,26 +1,53 @@
-# Windows 便携版 · Windows x64 preview
+# AI Text Sharpener · Windows 便携版
 
-适用于 64 位 Windows 10 / 11（Intel 或 AMD）。请完整解压到可写的短路径，例如 D:\Apps。保留 runtime 文件夹，双击 Start Studio.cmd。首次启动需要读取本机字体，请等浏览器打开。再次双击会打开已运行的 Studio。退出前等待保存完成，然后关闭启动窗口。
+适用于 Windows 10 和 Windows 11 的 64 位 Intel 或 AMD 电脑。程序通过浏览器显示编辑界面，文字识别、字体匹配和背景修复都在本机完成。
 
-1. 拖入图片、PDF 或图片式 PPTX，也可以按 Ctrl+V 粘贴截图。选择「识别本页」或「批量识别」。
-2. 切到「重绘」，点击文字框即可改字。要保留图标或谱图，选中相应区域并选择「保留原图」。
-3. 选择「导出 → PPTX → 可编辑文字」，在本机或其他盘选择文件夹。导出完成后可展开查看文本框数量和所用字体。换机后字体可能被替换。需要固定字形时可导出矢量轮廓。
+## 首次启动
 
-## 环境与数据
+1. 从 [GitHub Releases](https://github.com/TonnyRG/AI-Text-Sharpener/releases) 下载 `AI-Text-Sharpener-Windows-x64.zip`。预览版未签名，可用同页的 `.sha256` 文件核对下载结果。
+2. 将整个压缩包解压到有写入权限的文件夹，例如 `D:\Apps`。启动脚本依赖同目录下的 `runtime` 文件夹，请将两者放在一起。
+3. 双击 `Start Studio.cmd`。首次启动时程序会读取本机字体，随后自动打开浏览器。如果程序已经运行，再次双击即可重新打开编辑器。
 
-- 无需单独安装 Python、Node.js、Office 或字体管理工具。包含 RapidOCR 模型及手动输入 LaTeX 的排版组件。未包含图片公式识别模型。
-- 文字重绘使用 Windows 已安装的字体。若中文保持原图，请先检查系统是否已安装支持中文的字体，然后重新启动程序。
-- 从 0.5.0 起，PDF 渲染组件已内置。含多个形状、图表等对象的复杂 PPTX 仍需另装 LibreOffice Impress。旧版 0.4.0 处理复杂 PPTX 还需要 Poppler。也可先在 PowerPoint 中将幻灯片另存为 PNG 后导入。
-- 若出现 DLL 加载错误，请检查 Microsoft Visual C++ x64 运行库。官方下载 https://aka.ms/vs/17/release/vc_redist.x64.exe
-- 工作区和偏好保存在 %LOCALAPPDATA%\ai-text-sharpener，升级前可在关闭程序后备份该目录。删除解压目录不会删除工作区。
-- 预览版没有代码签名。请从官方仓库获取压缩包，并核对同页的 SHA-256 校验文件。
+编辑期间请保留启动窗口。退出时，等页面显示「已保存」后再关闭启动窗口。
+
+## 导出第一份可编辑的 PPTX
+
+1. 拖入一张图片，或按 Ctrl+V 粘贴截图。点击「识别本页」。
+2. 切换到「重绘」，选中文字框，修改其中一行。需要保留图内标注时，可选中对应的文字框并点击「保留原图」。
+3. 选择「导出 → PPTX → 可编辑文字」，指定保存位置。用 PowerPoint 打开新文件，检查刚才修改的文字是否可以单独编辑。
+
+处理整份 PDF 或图片式 PPTX 时，可用「批量识别」。已有校对结果时，选择「仅处理未完成页面」可以保留已完成的页面。
+
+## 常见问题
+
+### 需要安装哪些软件？
+
+便携包已包含 Python、Node.js、RapidOCR 和 PDF 渲染组件。处理图片、PDF 和图片式 PPTX 无需安装 Office。需要排版公式时可以手动输入 LaTeX，普通扫描只识别文字。
+
+### 为什么有些 PPTX 需要 LibreOffice？
+
+含有多个形状、图表或独立文本框的页面需要先转成静态图片。程序会调用本机的 LibreOffice Impress 完成转换。如果不方便安装，也可以在 PowerPoint 中将这类页面另存为 PNG 后导入。
+
+### 换电脑后字体为什么变了？
+
+可编辑 PPTX 记录字体名称，未嵌入字体文件。导出后，展开文本框数量即可查看使用的字体。在另一台电脑上安装相同的字体，或者另存一份「矢量轮廓」版用于放映。轮廓版保留字形，后续改字需要回到原工作区。
+
+如果中文在识别后仍保留为图片，请先检查系统是否安装了支持中文的字体。安装新字体后需要重启程序。
+
+### 启动时报 DLL 加载错误怎么办？
+
+请检查启动脚本和 `runtime` 文件夹是否已完整解压。如果仍然报错，检查 [Microsoft Visual C++ x64 运行库](https://aka.ms/vs/17/release/vc_redist.x64.exe)是否已安装。
+
+## 升级与备份
+
+工作区和偏好设置保存在 `%LOCALAPPDATA%\ai-text-sharpener`，与程序目录分开。升级前关闭旧版，备份该目录，再将新版解压到新文件夹并启动。删除旧版程序目录不会删除工作区。
 
 ## English
 
-Extract the entire ZIP to a short writable path on Windows 10 or 11 x64. Double-click Start Studio.cmd. Keep the console open while editing. Launching again opens the running instance. Wait for saves to finish before closing the console.
+On Windows 10 or 11 x64, extract the full ZIP to a writable folder. Keep `Start Studio.cmd` next to the `runtime` folder. Double-click the script and leave the console open while editing. The Chinese interface opens in your browser. Files are processed locally.
 
-The Chinese interface uses installed fonts. Drop in a PNG, PDF or image-based PPTX, choose 识别本页 for OCR, then 导出 → PPTX → 可编辑文字 for editable PowerPoint text boxes. Complex slides need LibreOffice Impress. Version 0.5.0 includes PDFium. Older 0.4.0 builds also require Poppler for complex slides. Manual LaTeX typesetting is bundled. Formula image recognition is not included.
+Drag in an image, choose **识别本页** to recognize the text and select **重绘** to review it. Choose **导出 → PPTX → 可编辑文字** to export editable text boxes. For a multi-page PDF or image-based PPTX, use **批量识别**. Slides containing charts or separate shapes require LibreOffice Impress.
 
-Projects stay in %LOCALAPPDATA%\ai-text-sharpener. This preview is unsigned. Compare the archive with the SHA-256 file from the same release.
+The editable file refers to fonts installed on your computer. To preserve the lettering on a computer without those fonts, export a separate copy as outlines (**矢量轮廓**).
 
-https://github.com/TonnyRG/AI-Text-Sharpener
+Wait for **已保存** before closing the console. Back up `%LOCALAPPDATA%\ai-text-sharpener` before upgrading. Extract the new version to a separate folder. This preview is unsigned. Verify the ZIP against the SHA-256 file on the same release page.
