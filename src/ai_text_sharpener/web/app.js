@@ -16,6 +16,15 @@ let folderState=null, folderRequest=0, exportPending=false;
 let draggedPageId=null;
 let formulaDraft=null;
 const liveLayers = new Map();
+const pendingFontChoices = new Map();
+const fontPreferences=FontPreferences.create({getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)});
+const fontPicker=(field,search)=>FontPreferences.attach($(field),$(search),fontPreferences,()=>fonts);
+const singleFonts=fontPicker('fontField','fontSearch');
+const batchFonts=fontPicker('batchFontField','batchFontSearch');
+const spanFonts=fontPicker('spanFont','spanFontSearch');
+function rememberFont(id){
+  if(fonts.some(f=>f.id===id))fontPreferences.remember(id);
+}
 const page = () => project?.pages.find(p => p.id === pageId);
 const region = () => page()?.regions.find(r => r.id === selectedId);
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -125,7 +134,7 @@ function rememberJobChanges(before) {
   }
   bindHistory();setBusy(busy);
 }
-function markDirty(geometryReady=false) {
+function markDirty(geometryReady=false,validatedPreview=null) {
   if(!geometryReady)liveLayers.clear();
   dirty = true; mutation++; $('saveState').textContent = '未保存';
   page().render_revision=-1;
@@ -134,10 +143,14 @@ function markDirty(geometryReady=false) {
     if(card)labelThumbnail(card,page(),project.pages.indexOf(page()));
   }
   $('canvasHint').textContent = '预览待更新…';
-  queuePreview();
   clearTimeout(saveTimer); saveTimer = setTimeout(() => flush().catch(e => toast(e.message, true)), 650);
+  if(validatedPreview){
+    clearTimeout(previewTimer);previewVersion++;previewAutoShow=true;
+    renderPreview(validatedPreview);
+  }else queuePreview();
 }
 function resetPreview() {
+  closeTextStyleMenu();pendingFontChoices.clear();
   clearTimeout(previewTimer); previewVersion++; previewAutoShow = false;
   if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;
   selectedIds=[];editingBox=false;drawingTool=null;pointer=null;peeking=false;liveLayers.clear();$('liveResult').replaceChildren();$('liveResult').hidden=true;updateBoxButton();
@@ -145,6 +158,27 @@ function resetPreview() {
 function queuePreview() {
   previewVersion++; previewAutoShow=true; clearTimeout(previewTimer);
   previewTimer=setTimeout(()=>updatePreview().catch(e=>toast(e.message,true)),450);
+}
+function renderPreview(result) {
+  const old=previewUrl;previewUrl=URL.createObjectURL(new Blob([result.svg],{type:'image/svg+xml'}));
+  $('resultImage').src=previewUrl;if(old)URL.revokeObjectURL(old);
+  for(const geometry of result.regions){const r=page().regions.find(r=>r.id===geometry.id);if(r)Object.assign(r,geometry);}
+  installLiveResult(result.svg);
+  // A pending page refresh may finish while an unsaved selection is visible.
+  if(textStyleContext?.previewNode){
+    const context=textStyleContext,base=liveLayers.get(context.region.id)?.node;
+    if(base){
+      context.baseNode=base;
+      base.replaceWith(context.previewNode);
+    }else queueSpanPreview();
+  }
+  if(previewAutoShow&&mode==='original'&&(!drawingTool||drawingTool==='brush'))setMode('result');else setMode(mode);
+  drawOverlay();updateCanvasHint();renderReviewSummary();
+  // Count only choices that survived a successful render, never OCR or browsing.
+  for(const [r,id] of pendingFontChoices){
+    if(page().regions.includes(r)&&r.enabled&&r.font_id===id&&liveLayers.has(r.id))rememberFont(id);
+  }
+  pendingFontChoices.clear();
 }
 async function updatePreview() {
   if(!page()||busy||pointer)return;
@@ -155,12 +189,7 @@ async function updatePreview() {
   try {
     const result=await api('/api/preview',{project_id:pid,page_id:selectedPage,regions:clone(page().regions),retouch_strokes:clone(page().retouch_strokes||[])});
     if(version!==previewVersion||project?.id!==pid||pageId!==selectedPage||busy||pointer)return;
-    const old=previewUrl;previewUrl=URL.createObjectURL(new Blob([result.svg],{type:'image/svg+xml'}));
-    $('resultImage').src=previewUrl;if(old)URL.revokeObjectURL(old);
-    for(const geometry of result.regions){const r=page().regions.find(r=>r.id===geometry.id);if(r)Object.assign(r,geometry);}
-    installLiveResult(result.svg);
-    if(previewAutoShow&&mode==='original'&&(!drawingTool||drawingTool==='brush'))setMode('result');else setMode(mode);
-    drawOverlay();updateCanvasHint();renderReviewSummary();
+    renderPreview(result);
   } catch(e) {
     if(version===previewVersion){$('canvasHint').textContent='预览未更新：'+e.message;throw e;}
   } finally {
@@ -447,17 +476,12 @@ function setSelection(ids){
   renderRegions();renderInspector();updateCanvasHint();
 }
 function fontOptions() {
-  const filter=$('fontSearch').value.toLowerCase(), selected=region()?.font_id;
-  $('fontField').replaceChildren();
-  for(const f of fonts) if(f.id===selected||f.label.toLowerCase().includes(filter)) $('fontField').add(new Option(f.label,f.id));
-  $('fontField').value=selected||'';
+  singleFonts.populate(region()?.font_id);
 }
 const batchFields=[['batchSizeField','font_size'],['batchSpacingField','letter_spacing'],['batchStrokeField','stroke_width']];
 function batchFontOptions(){
-  const state=BatchStyle.common(selectedRegions(),'font_id'),filter=$('batchFontSearch').value.toLowerCase();
-  const field=$('batchFontField');field.replaceChildren(new Option(state.mixed?'多种字体':state.count?'选择字体':'无可编辑的普通文字',''));
-  for(const f of fonts)if((!state.mixed&&f.id===state.value)||f.label.toLowerCase().includes(filter))field.add(new Option(f.label,f.id));
-  field.value=state.mixed?'':state.value||'';
+  const state=BatchStyle.common(selectedRegions(),'font_id');
+  batchFonts.populate(state.mixed?'':state.value,state.mixed?'多种字体':state.count?'选择字体':'无可编辑的普通文字');
 }
 function referenceStyleFields(){
   return [...$('referenceStyleOptions').querySelectorAll('input:checked')].map(input=>input.value);
@@ -538,6 +562,7 @@ async function applyBatchStyle(key,raw,group){
   if(project!==originalProject||page()!==originalPage||mutation!==originalMutation){toast('页面已变化，请重新应用样式');return;}
   history(group);
   for(const {id,patch} of result.changes)Object.assign(originalPage.regions.find(r=>r.id===id),patch);
+  if(key==='font_id')rememberFont(raw);
   markDirty();renderRegions();renderBatchStyles();
 }
 $('selectSimilarStyleBtn').onclick=()=>{
@@ -564,6 +589,7 @@ $('unifyStyleBtn').onclick=safeRun(async()=>{
   if(project!==originalProject||page()!==originalPage||mutation!==originalMutation){toast('页面已变化，请重新应用样式');return;}
   history();
   for(const {id,patch} of result.changes)Object.assign(originalPage.regions.find(r=>r.id===id),patch);
+  if(result.changes.some(({patch})=>'font_id' in patch))rememberFont(reference.font_id);
   markDirty();renderRegions();renderInspector();toast(`已统一 ${result.changes.length} 处文字`);
 });
 for(const [id,key] of batchFields)$(id).addEventListener('input',safeRun(async()=>{
@@ -626,7 +652,7 @@ function renderInspector() {
     const btn=document.createElement('button');btn.className='alternative';
     const label=document.createElement('span'); label.textContent=c.font_label;
     const value=document.createElement('small');value.textContent=c.score==null?'待重新匹配':(c.score*100).toFixed(1);btn.append(label,value);
-    btn.onclick=safeRun(async()=>{if(busy)return;history();Object.assign(r,c);markDirty();renderInspector();drawOverlay();});
+    btn.onclick=safeRun(async()=>{if(busy)return;history();if(c.font_id!==r.font_id)pendingFontChoices.set(r,c.font_id);Object.assign(r,c);markDirty();renderInspector();drawOverlay();});
     $('alternatives').append(btn);
   }
 }
@@ -648,6 +674,10 @@ function changeField(id,key,convert=v=>v) {
       TextStyles.clearKeys(r,[key]);
     history(['text','latex','font_size','letter_spacing','stroke_width','x','y','rotation','source_rotation'].includes(key)?id:null);r[key]=value;Object.assign(r,localStylePatch);
     if(['text','latex','font_id','font_size','letter_spacing','stroke_width','x','y','rotation','source_rotation'].includes(key)){r.score=null;r.fit_status='edited';r.alternatives=[];$('alternatives').replaceChildren();$('alternativesPanel').hidden=true;}
+    if(key==='font_id'){
+      r.font_label=fonts.find(f=>f.id===value)?.label||'';
+      pendingFontChoices.set(r,value);
+    }
     if(key==='erase_mode')$('eraseColorLabel').hidden=value!=='solid';
     if(key==='text'){
       r.text_format='inline_math';
@@ -716,7 +746,7 @@ function showCanvasLayers() {
   $('sourceImage').hidden=false;
   $('liveResult').hidden=original||!$('liveResult').firstChild;
   $('resultImage').hidden=original||!!$('liveResult').firstChild;
-  $('overlay').hidden=peeking;
+  $('overlay').hidden=peeking||!!(textStyleContext?.previewNode||textStyleContext?.previewUrl);
   $('peekBtn').classList.toggle('active',peeking);
   // Reserve the comparison button's width so view changes never resize the canvas.
   $('peekBtn').style.visibility=mode==='original'?'hidden':'visible';
@@ -1431,7 +1461,7 @@ $('helpBtn').onclick=()=>$('helpDialog').showModal();$('closeHelp').onclick=()=>
 document.addEventListener('focusin',()=>{editGroup=null;});
 document.addEventListener('keydown',e=>{
   const command=e.ctrlKey||e.metaKey,key=e.key.toLowerCase();
-  if(!command||e.altKey||e.isComposing||!['z','y'].includes(key))return;
+  if(textStyleContext||!command||e.altKey||e.isComposing||!['z','y'].includes(key))return;
   const target=e.target;
   if((target.closest?.('dialog')&&!target.closest?.('#reviewDialog'))||(['INPUT','TEXTAREA','SELECT'].includes(target.tagName)&&
      (!target.closest('#properties, #multiSelection')||['fontSearch','batchFontSearch'].includes(target.id))))return;
@@ -1656,12 +1686,6 @@ $('closeColors').onclick=()=>$('colorsDialog').close();
 for(const [id,scope] of [['colorsCurrent','current'],['colorsAll','all']])$(id).onclick=safeRun(async()=>{$('colorsDialog').close();await runJob('colors',{scope});});
 $('recoverColorBtn').onclick=safeRun(async()=>{const r=region();if(!r||r.locked||!r.enabled)throw new Error('请先开启重绘并取消锁定。');await runJob('colors',{scope:'current',region_id:r.id});toast(region()?.color_note||'颜色提取完成。');});
 $('singleColorBtn').onclick=()=>{const r=region();if(!r||busy||r.locked)return;history();r.color_mode='single';r.color_source='manual';r.color_note='已统一整行颜色。';markDirty();renderInspector();renderRegions();};
-$('applySelectionColor').onclick=safeRun(()=>{
-  const r=region();if(!r||busy||r.locked)return;const field=$('textField');
-  const start=Array.from(r.text.slice(0,field.selectionStart)).length,end=Array.from(r.text.slice(0,field.selectionEnd)).length;
-  const patch=ColorRuns.apply(r,start,end,$('selectionColor').value);history();Object.assign(r,patch);markDirty();renderColorControls();renderRegions();
-});
-
 
 // Selection is captured before the context menu takes focus. Draft controls do
 // not mutate the project; successful validation commits one reversible change.
@@ -1669,25 +1693,44 @@ let textStyleContext=null;
 const spanFields={spanFont:'font_id',spanSize:'font_size',spanSpacing:'letter_spacing',spanStroke:'stroke_width'};
 function closeTextStyleMenu(restore=false){
   const context=textStyleContext;textStyleContext=null;$('textStyleMenu').hidden=true;
-  if(restore&&context&&region()===context.region){
+  if(!context)return;
+  clearTimeout(context.timer);
+  clearSpanPreview(context);spanFonts.close();singleFonts.sync();batchFonts.sync();
+  if(restore&&region()===context.region){
     $('textField').focus();$('textField').setSelectionRange(context.start16,context.end16);
   }
 }
 function spanFontOptions(){
   if(!textStyleContext)return;
   const r=textStyleContext.region,value=textStyleContext.draft.font_id??TextStyles.common(r,textStyleContext.start,textStyleContext.end,'font_id');
-  const query=$('spanFontSearch').value.trim().toLowerCase();
-  $('spanFont').replaceChildren(new Option(value===null?'多种':'选择字体',''));
-  for(const f of fonts)if(f.id===value||!query||f.label.toLowerCase().includes(query))$('spanFont').add(new Option(f.label,f.id));
-  $('spanFont').value=value??'';
+  spanFonts.populate(value,value===null?'多种':'选择字体');
 }
+function beginTextStyle(r,field,quickColor=false){
+  const selected=TextStyles.selection(r,field.selectionStart,field.selectionEnd);
+  closeTextStyleMenu();
+  textStyleContext={...selected,region:r,project,page:page(),mutation,text:r.text,draft:{},version:0,quickColor};
+  field.setSelectionRange(selected.start16,selected.end16);
+  return textStyleContext;
+}
+function selectionColorDraft(){
+  const r=region(),field=$('textField');
+  if(!r||busy||r.locked||!r.enabled||field.selectionStart===field.selectionEnd)return false;
+  const context=textStyleContext;
+  if(!context?.quickColor||context.start16!==field.selectionStart||context.end16!==field.selectionEnd)
+    beginTextStyle(r,field,true);
+  textStyleContext.draft.color=$('selectionColor').value;
+  return true;
+}
+$('selectionColor').oninput=()=>{if(selectionColorDraft())queueSpanPreview();};
+$('applySelectionColor').onclick=safeRun(()=>{
+  if(!selectionColorDraft())throw new Error('请先在文字内容中选中要着色的字。');
+  return applyTextStyle();
+});
 function openTextStyleMenu(evt){
   const r=region(),field=$('textField');
   if(!r||busy||r.locked||!r.enabled||field.selectionStart===field.selectionEnd)return;
   evt.preventDefault();
-  const selected=TextStyles.selection(r,field.selectionStart,field.selectionEnd);
-  textStyleContext={...selected,region:r,project,page:page(),mutation,text:r.text,draft:{}};
-  field.setSelectionRange(selected.start16,selected.end16);
+  const selected=beginTextStyle(r,field);
   $('textStyleTitle').textContent=Array.from(r.text).slice(selected.start,selected.end).join('');
   $('spanFontSearch').value='';spanFontOptions();
   for(const [id,key] of Object.entries(spanFields))if(key!=='font_id'){
@@ -1706,39 +1749,135 @@ function openTextStyleMenu(evt){
 $('textField').addEventListener('contextmenu',safeRun(openTextStyleMenu));
 $('spanFontSearch').oninput=spanFontOptions;
 for(const [id,key] of Object.entries(spanFields))$(id).addEventListener('input',()=>{
-  if(textStyleContext)textStyleContext.draft[key]=$(id).value;
+  if(!textStyleContext)return;
+  textStyleContext.draft[key]=$(id).value;queueSpanPreview();
 });
-$('spanColor').oninput=()=>{if(textStyleContext){textStyleContext.draft.color=$('spanColor').value;$('spanColorText').value=$('spanColor').value;}};
-$('spanColorText').oninput=()=>{if(textStyleContext){const value=$('spanColorText').value.trim();textStyleContext.draft.color=value;if(/^#[0-9a-f]{6}$/i.test(value))$('spanColor').value=value;}};
+$('spanColor').oninput=()=>{if(textStyleContext){textStyleContext.draft.color=$('spanColor').value;$('spanColorText').value=$('spanColor').value;queueSpanPreview();}};
+$('spanColorText').oninput=()=>{if(textStyleContext){const value=$('spanColorText').value.trim();textStyleContext.draft.color=value;if(/^#[0-9a-f]{6}$/i.test(value))$('spanColor').value=value;queueSpanPreview();}};
 $('closeTextStyle').onclick=()=>closeTextStyleMenu(true);
-document.addEventListener('pointerdown',evt=>{if(textStyleContext&&!$('textStyleMenu').contains(evt.target))closeTextStyleMenu();});
+function dismissOutsideTextStyle(evt){
+  if(!textStyleContext)return;
+  const inside=textStyleContext.quickColor?evt.target.closest('.selection-color'):$('textStyleMenu').contains(evt.target);
+  if(!inside)closeTextStyleMenu();
+}
+document.addEventListener('pointerdown',dismissOutsideTextStyle,true);
+document.addEventListener('focusin',dismissOutsideTextStyle);
+document.addEventListener('keydown',evt=>{
+  if(textStyleContext?.quickColor&&evt.key==='Escape'){evt.preventDefault();closeTextStyleMenu(true);}
+});
 window.addEventListener('resize',()=>closeTextStyleMenu());
 $('textStyleMenu').addEventListener('keydown',evt=>{
   if(evt.key==='Escape'){evt.preventDefault();evt.stopPropagation();closeTextStyleMenu(true);}
   if(evt.key==='Enter'&&evt.target.tagName!=='SELECT'&&evt.target.tagName!=='BUTTON'){evt.preventDefault();$('applySpanStyle').click();}
 });
+function spanIsCurrent(context,version){
+  return textStyleContext===context&&context.version===version&&project===context.project&&
+    page()===context.page&&region()===context.region&&mutation===context.mutation&&
+    region().text===context.text&&!region().locked;
+}
+function spanPatch(context,reset=false){
+  const {region:r,start,end,draft}=context;
+  const styles=context.quickColor?ColorRuns.apply(r,start,end,draft.color):TextStyles.apply(r,start,end,draft,{reset});
+  return {...styles,
+    score:null,fit_status:'edited',alternatives:[],reviewed_signature:null};
+}
+function clearSpanPreview(context){
+  if(context.previewNode){
+    context.previewNode.replaceWith(context.baseNode);
+    context.previewNode=context.baseNode=null;
+  }
+  if(context.previewUrl){
+    $('spanPreview').hidden=true;$('spanPreview').removeAttribute('src');
+    URL.revokeObjectURL(context.previewUrl);context.previewUrl=null;
+  }
+  showCanvasLayers();
+}
+function spanPagePreview(context,patch,reset=false){
+  // Reuse an in-flight or completed full validation for this exact draft.
+  if(!reset&&context.cached?.version===context.version)return context.cached.result;
+  const regions=clone(context.page.regions);
+  Object.assign(regions.find(r=>r.id===context.region.id),patch);
+  const result=api('/api/preview',{project_id:project.id,page_id:pageId,regions,
+    retouch_strokes:clone(context.page.retouch_strokes||[])});
+  if(!reset)context.cached={version:context.version,result};
+  return result;
+}
+function spanError(context,error){
+  context.cached=null;
+  clearSpanPreview(context);
+  if(context.quickColor){toast(error.message,true);return;}
+  $('spanError').textContent=error.message;$('spanError').hidden=false;
+}
+function queueSpanPreview(){
+  const context=textStyleContext,version=++context.version;
+  clearTimeout(context.timer);context.queued=false;context.cached=null;$('spanError').hidden=true;
+  context.timer=setTimeout(()=>previewTextStyle(context,version),120);
+}
+async function previewTextStyle(context,version){
+  if(!spanIsCurrent(context,version)||context.applying)return;
+  if(context.running){context.queued=true;return;}
+  context.running=true;
+  try{
+    const patch=spanPatch(context);
+    const layer=mode==='result'&&liveLayers.get(context.region.id);
+    if(layer){
+      const result=await api('/api/preview-region',{project_id:project.id,page_id:pageId,region:{...context.region,...patch}});
+      if(!spanIsCurrent(context,version)||context.applying)return;
+      const group=new DOMParser().parseFromString(result.svg,'image/svg+xml').documentElement.firstElementChild;
+      if(group?.localName!=='g'||group.dataset.regionId!==context.region.id)throw new Error('局部预览格式无效');
+      clearSpanPreview(context);
+      context.baseNode=liveLayers.get(context.region.id)?.node;
+      if(!context.baseNode)return;
+      context.previewNode=document.importNode(group,true);
+      context.baseNode.replaceWith(context.previewNode);
+    }else{
+      // Original view or a missing text layer needs the full background repair.
+      const result=await spanPagePreview(context,patch);
+      if(!spanIsCurrent(context,version)||context.applying)return;
+      clearSpanPreview(context);
+      context.previewUrl=URL.createObjectURL(new Blob([result.svg],{type:'image/svg+xml'}));
+      $('spanPreview').src=context.previewUrl;$('spanPreview').hidden=false;
+    }
+    showCanvasLayers();
+  }catch(error){
+    if(spanIsCurrent(context,version)&&!context.applying)spanError(context,error);
+  }finally{
+    context.running=false;
+    if(context.queued&&textStyleContext===context){
+      context.queued=false;
+      previewTextStyle(context,context.version);
+    }
+  }
+}
 async function applyTextStyle(reset=false){
   const context=textStyleContext;
   if(!context||busy)return;
-  const current=()=>textStyleContext===context&&project===context.project&&page()===context.page&&
-    region()===context.region&&mutation===context.mutation&&region().text===context.text&&!region().locked;
-  if(!current()){closeTextStyleMenu();return;}
+  const version=context.version;
+  if(!spanIsCurrent(context,version)){closeTextStyleMenu();return;}
   const r=context.region;
+  clearTimeout(context.timer);
+  if(!reset&&!Object.keys(context.draft).length){closeTextStyleMenu(true);return;}
+  let patch,result;
   try{
-    if(!reset&&!Object.keys(context.draft).length){closeTextStyleMenu(true);return;}
-    const patch=TextStyles.apply(r,context.start,context.end,context.draft,{reset});
-    Object.assign(patch,{score:null,fit_status:'edited',alternatives:[],reviewed_signature:null});
-    const candidate=clone(page().regions);Object.assign(candidate.find(item=>item.id===r.id),patch);
-    $('spanError').hidden=true;setBusy(true);$('applySpanStyle').disabled=true;$('resetSpanStyle').disabled=true;
-    try{await api('/api/preview',{project_id:project.id,page_id:pageId,regions:candidate,retouch_strokes:clone(page().retouch_strokes||[])});}
-    finally{setBusy(false);$('applySpanStyle').disabled=false;$('resetSpanStyle').disabled=false;}
-    if(!current())return;
-    history();Object.assign(r,patch);closeTextStyleMenu(true);
-    markDirty();renderRegions();renderColorControls();renderFitStatus(r);
+    patch=spanPatch(context,reset);
+    $('spanError').hidden=true;context.applying=true;setBusy(true);
+    $('applySpanStyle').disabled=true;$('resetSpanStyle').disabled=true;
+    result=await spanPagePreview(context,patch,reset);
   }catch(error){
-    if(textStyleContext===context){$('spanError').textContent=error.message;$('spanError').hidden=false;}
-    else throw error;
+    if(spanIsCurrent(context,version))spanError(context,error);
+    return;
+  }finally{
+    if(context.applying){
+      context.applying=false;setBusy(false);
+      $('applySpanStyle').disabled=false;$('resetSpanStyle').disabled=false;
+      if(context.version!==version&&spanIsCurrent(context,context.version))queueSpanPreview();
+    }
   }
+  if(!spanIsCurrent(context,version))return;
+  const font=context.draft.font_id;
+  if(!reset&&font&&font!==TextStyles.common(r,context.start,context.end,'font_id'))rememberFont(font);
+  history();Object.assign(r,patch);closeTextStyleMenu(!context.quickColor);
+  markDirty(false,result);renderRegions();renderColorControls();renderFitStatus(r);
 }
 $('applySpanStyle').onclick=safeRun(()=>applyTextStyle());
 $('resetSpanStyle').onclick=safeRun(()=>applyTextStyle(true));

@@ -464,3 +464,18 @@ kbd{font:12px system-ui,sans-serif;background:#f5f7fa;border:1px solid var(--lin
 #savedFonts summary{cursor:pointer}
 #savedFontNames{max-height:9em;overflow:auto}
 #exportDialog>.dialog-actions{flex-wrap:wrap}
+
+/* Shared font shortcuts in the inspector and the selection menu. */
+.font-shortcuts{display:flex;align-items:center;position:relative;gap:4px;margin:4px 0 0;color:#52616d;font-size:12px}
+.font-shortcuts button{padding:4px 5px;border:0;border-radius:5px;color:inherit;white-space:nowrap;font-size:inherit;background:transparent}
+.font-shortcuts [data-font-group]::after{content:"";display:inline-block;width:5px;height:5px;margin:0 2px 3px 7px;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg)}
+.font-shortcuts [aria-expanded=true]::after{transform:rotate(225deg);margin-bottom:0}
+.font-shortcuts .font-pin{display:flex;align-items:center;gap:3px;margin-left:auto}
+.font-shortcuts .ui-icon{width:15px;height:15px}
+.font-shortcuts [aria-pressed=true] .ui-icon{fill:currentColor}
+.font-shortcuts [aria-pressed=true]{color:var(--green)}
+.font-list{position:absolute;top:100%;left:0;right:0;z-index:5;background:#fff;border:1px solid var(--line);padding:6px;max-height:150px;overflow:auto;box-shadow:0 4px 14px #1830481a;border-radius:8px}
+.font-list button{display:block;text-align:left;width:100%;overflow:hidden;text-overflow:ellipsis;padding:6px 8px}
+.font-list .pinned::before{content:"★";color:var(--green);margin-right:6px}
+.font-list .current,.font-shortcuts [aria-expanded=true]{color:var(--green);background:var(--light)}
+.sheet>#spanPreview{position:absolute;inset:0;pointer-events:none}

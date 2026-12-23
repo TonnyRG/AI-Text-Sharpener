@@ -38,7 +38,8 @@ from .geometry import set_ocr_rotation, source_frame
 from .fidelity import crop_evidence, fit_region
 from .rich_text import has_styles
 from .formula import fit_formula, recognize_formula
-from .studio_project import StudioStore, compose_page, export_pages, image_inputs, render_page, validate_regions
+from .studio_project import (StudioStore, compose_page, compose_text_region, export_pages,
+                             image_inputs, render_page, validate_regions)
 from .studio_files import (create_export_folder, default_export_directory, directory_contents, export_destination,
                            folder_locations, mount_folder_volume, save_export, remember_directory)
 from .typography import candidate_fonts, font_catalog, outline_layout, svg_document
@@ -561,10 +562,11 @@ class Handler(BaseHTTPRequestHandler):
         try:
             url = urlparse(self.path)
             query = {k: v[0] for k, v in parse_qs(url.query).items()}
-            if url.path in {"/", "/app.js", "/canvas-geometry.js", "/review.js", "/color-runs.js", "/text-styles.js", "/batch-style.js", "/page-order.js", "/app.css", "/icon.svg"}:
+            if url.path in {"/", "/app.js", "/canvas-geometry.js", "/review.js", "/color-runs.js", "/text-styles.js", "/batch-style.js", "/page-order.js", "/font-preferences.js", "/app.css", "/icon.svg"}:
                 name = "index.html" if url.path == "/" else url.path[1:]
                 mime = {"index.html": "text/html; charset=utf-8", "app.js": "text/javascript; charset=utf-8",
                         "canvas-geometry.js": "text/javascript; charset=utf-8", "review.js": "text/javascript; charset=utf-8", "color-runs.js": "text/javascript; charset=utf-8",
+                        "font-preferences.js": "text/javascript; charset=utf-8",
                         "text-styles.js": "text/javascript; charset=utf-8", "batch-style.js": "text/javascript; charset=utf-8", "page-order.js": "text/javascript; charset=utf-8", "app.css": "text/css; charset=utf-8", "icon.svg": "image/svg+xml"}[name]
                 self.send_data((WEB / name).read_bytes(), mime)
             elif url.path == "/api/health":
@@ -664,13 +666,17 @@ class Handler(BaseHTTPRequestHandler):
                     self.app.ensure_idle()
                     project = self.app.store.create("文字重绘 · 示例")
                     self.send_data(self.app.store.add_images(project, [("示例：中英文与不同字重", make_demo())]))
-            elif path == "/api/preview":
+            elif path in {"/api/preview", "/api/preview-region"}:
                 with self.app.lock:
                     project = self.app.store.load(data["project_id"])
                     page = next((p for p in project["pages"] if p["id"] == data["page_id"]), None)
                     if page is None:
                         raise ValueError("页面不存在。")
-                    page["regions"] = data["regions"]
+                if path == "/api/preview-region":
+                    svg = compose_text_region(data["region"], page["width"], page["height"])
+                    self.send_data({"svg": svg})
+                    return
+                page["regions"] = data["regions"]
                 page["retouch_strokes"] = data.get("retouch_strokes", page.get("retouch_strokes", []))
                 svg = compose_page(self.app.store.directory(project["id"]), page)
                 self.send_data({"svg": svg, "regions": [

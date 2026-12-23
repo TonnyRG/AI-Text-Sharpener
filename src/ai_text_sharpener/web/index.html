@@ -92,7 +92,7 @@
           <button id="peekBtn" title="按住对比原图" aria-label="按住对比原图" disabled><svg class="ui-icon" aria-hidden="true"><use href="#i-compare"/></svg></button>
         </div>
       </div>
-      <div id="viewport" class="viewport" tabindex="0" aria-label="幻灯片画布"><div id="sheet" class="sheet"><img id="sourceImage" alt="原始图片" draggable="false"><img id="resultImage" alt="文字重绘结果" draggable="false" hidden><div id="liveResult" aria-label="实时重绘结果" hidden></div><svg id="overlay" aria-label="文字区域画布"></svg></div></div>
+      <div id="viewport" class="viewport" tabindex="0" aria-label="幻灯片画布"><div id="sheet" class="sheet"><img id="sourceImage" alt="原始图片" draggable="false"><img id="resultImage" alt="文字重绘结果" draggable="false" hidden><div id="liveResult" aria-label="实时重绘结果" hidden></div><img id="spanPreview" alt="局部样式预览" draggable="false" hidden><svg id="overlay" aria-label="文字区域画布"></svg></div></div>
       <div class="canvas-foot">
         <label id="brushOptions" hidden>笔刷直径 <input id="brushSize" type="number" min="2" max="200" step="2" value="24" aria-label="笔刷直径"> px</label>
         <div id="canvasOptions" class="canvas-display" role="group" aria-label="画布显示设置"><label><input type="checkbox" id="boxesChk" checked> 文字框</label><label title="移动对齐页面或文字框；旋转吸附常用角度及其他文字角度；按住 Alt 临时关闭"><input type="checkbox" id="snapChk" checked> 对齐吸附</label></div>
@@ -234,7 +234,7 @@
 </main>
 <div id="textStyleMenu" class="text-style-menu" role="dialog" aria-labelledby="textStyleTitle" hidden>
   <div class="text-style-head"><strong id="textStyleTitle">所选文字</strong><button id="closeTextStyle" class="icon-btn" aria-label="关闭局部样式">×</button></div>
-  <label class="field">字体 / 字重<input id="spanFontSearch" type="search" placeholder="搜索字体…" aria-label="搜索局部字体"><select id="spanFont" aria-label="局部字体及字重"></select></label>
+  <div class="field"><label for="spanFont">字体 / 字重</label><input id="spanFontSearch" type="search" placeholder="搜索字体…" aria-label="搜索局部字体"><select id="spanFont" aria-label="局部字体及字重"></select></div>
   <div class="two-col"><label class="field">字号 / px<input id="spanSize" type="number" min="4" max="1000" step="any"></label><label class="field">字距 / px<input id="spanSpacing" type="number" min="-300" max="300" step="any"></label></div>
   <div class="two-col"><label class="field">笔画加粗 / px<input id="spanStroke" type="number" min="0" max="12" step="any"></label><label class="field">颜色<div class="color-control"><input id="spanColor" type="color" aria-label="局部颜色"><input id="spanColorText" type="text" aria-label="局部颜色值" maxlength="7" spellcheck="false"></div></label></div>
   <p id="spanError" class="inline-error" role="alert" hidden></p>
@@ -354,5 +354,14 @@
 <script src="/text-styles.js"></script>
 <script src="/batch-style.js"></script>
 <script src="/page-order.js"></script>
+<template id="fontShortcuts">
+  <div class="font-shortcuts">
+    <button type="button" data-font-group="recent" aria-expanded="false">最近使用</button>
+    <button type="button" data-font-group="frequent" aria-expanded="false" title="已收藏和经常选用的字体">常用字体</button>
+    <button type="button" class="font-pin" aria-pressed="false"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 2.9 5.9 6.5 1-4.7 4.6 1.1 6.4-5.8-3-5.8 3 1.1-6.4-4.7-4.6 6.5-1z"/></svg><span>收藏</span></button>
+    <div class="font-list" hidden></div>
+  </div>
+</template>
+<script src="/font-preferences.js"></script>
 <script src="/app.js"></script>
 </body></html>

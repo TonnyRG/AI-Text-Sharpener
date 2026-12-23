@@ -395,6 +395,31 @@ def validate_regions(regions, width, height):
             raise ValueError("覆盖底色必须是六位十六进制颜色。")
 
 
+def _ink_group(region, layout):
+    rotation = region.get("rotation", 0)
+    turn = f' rotate({rotation} {layout["width"]/2} {layout["height"]/2})' if rotation else ''
+    # Ink boxes omit the font's line metrics. Expose the shaped baseline to
+    # the canvas without persisting derived data in the editable region.
+    baseline = '' if region.get("kind") == "formula" else f' data-baseline="{layout["baseline"]:.5f}"'
+    return (f'<g data-region-id="{escape(region["id"], quote=True)}"{baseline} '
+            f'transform="translate({region["x"]} {region["y"]}){turn}" '
+            f'fill="{region["color"]}" color="{region["color"]}">{layout["body"]}</g>')
+
+
+def compose_text_region(region: dict, width: int, height: int):
+    """Preview a draft change to one visible text layer without rebuilding its background."""
+    if not isinstance(region, dict) or not region.get("enabled", True) or region.get("kind", "text") != "text":
+        raise ValueError("请选择已启用的文字区域。")
+    validate_regions([region], width, height)
+    if not region["text"].strip():
+        raise ValueError("请选择非空文字。")
+    layout = region_layout(region)
+    failure = automatic_fit_failure(region, layout)
+    if failure:
+        raise ValueError(failure)
+    return svg_document(width, height, _ink_group(region, layout))
+
+
 def compose_page(directory: Path, page: dict):
     """Build the exact export SVG in memory; preview must not write project files."""
     source = np.asarray(Image.open(directory / f"{page['id']}.png").convert("RGB"))
@@ -440,12 +465,7 @@ def compose_page(directory: Path, page: dict):
         layout = layouts[region["id"]]
         region["ink_width"] = round(layout["width"], 2)
         region["ink_height"] = round(layout["height"], 2)
-        rotation = region.get("rotation",0)
-        turn = f' rotate({rotation} {layout["width"]/2} {layout["height"]/2})' if rotation else ''
-        # Ink boxes omit the font's line metrics. Expose the shaped baseline to
-        # the canvas without persisting derived data in the editable region.
-        baseline = '' if region.get("kind") == "formula" else f' data-baseline="{layout["baseline"]:.5f}"'
-        body.append(f'<g data-region-id="{escape(region["id"], quote=True)}"{baseline} transform="translate({region["x"]} {region["y"]}){turn}" fill="{region["color"]}" color="{region["color"]}">{layout["body"]}</g>')
+        body.append(_ink_group(region, layout))
 
     for region in enabled:
         if region["id"] not in cover_ids:

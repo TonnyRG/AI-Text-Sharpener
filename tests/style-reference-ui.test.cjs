@@ -18,7 +18,7 @@ function harness(fields=BatchStyle.referenceKeys){
     font_id:'regular',font_size:40,letter_spacing:2,stroke_width:.15,x:20,y:30,...extra});
   const original={id:'page-a',regions:[region('reference'),region('target',{font_id:'other',font_size:39,letter_spacing:5,stroke_width:0})]};
   const next={id:'page-b',regions:[region('another',{font_size:50})]};
-  const button={},calls={history:[],dirty:0,requests:[],toasts:[]};
+  const button={},calls={history:[],fonts:[],dirty:0,requests:[],toasts:[]};
   let resolve,reject;
   const pending=new Promise((yes,no)=>{resolve=yes;reject=no;});
   const context={
@@ -32,7 +32,7 @@ function harness(fields=BatchStyle.referenceKeys){
     api:(url,body)=>{calls.requests.push({url,body});return pending;},
     history:()=>calls.history.push({page:context.pageId,regions:structuredClone(context.page().regions)}),
     markDirty:()=>{calls.dirty++;context.mutation++;},
-    renderRegions:()=>{},renderInspector:()=>{},
+    renderRegions:()=>{},renderInspector:()=>{},rememberFont:id=>calls.fonts.push(id),
     toast:message=>calls.toasts.push(message),
   };
   vm.createContext(context);vm.runInContext(handler,context);
@@ -52,6 +52,7 @@ test('successful style validation applies once and stores one pre-change undo sn
   assert.equal(h.calls.history.length,0);
   h.resolve({});await action;
   assert.equal(h.calls.history.length,1);
+  assert.deepEqual(h.calls.fonts,['regular']);
   assert.deepEqual(h.calls.history[0],{page:'page-a',regions:before});
   const target=h.original.regions[1];
   assert.equal(target.font_id,'regular');assert.equal(target.font_size,40);assert.equal(target.stroke_width,.15);assert.equal(target.letter_spacing,2);
@@ -62,7 +63,7 @@ test('preview failure leaves styles and undo untouched',async()=>{
   const h=harness(),before=structuredClone(h.original.regions);
   const {action}=await h.start();h.reject(new Error('Missing target glyph'));await action;
   assert.deepEqual(h.original.regions,before);
-  assert.equal(h.calls.history.length,0);assert.equal(h.calls.dirty,0);
+  assert.equal(h.calls.history.length,0);assert.equal(h.calls.dirty,0);assert.deepEqual(h.calls.fonts,[]);
   assert.equal(h.context.busy,false);assert.ok(h.calls.toasts.includes('Missing target glyph'));
 });
 
@@ -91,5 +92,5 @@ test('choosing only size and spacing preserves face and stroke through preview a
   assert.equal(preview.font_size,40);assert.equal(preview.letter_spacing,2);
   h.resolve({});await action;
   assert.equal(h.original.regions[1].font_id,'other');assert.equal(h.original.regions[1].stroke_width,0);
-  assert.deepEqual(h.calls.history[0].regions,before);
+  assert.deepEqual(h.calls.history[0].regions,before);assert.deepEqual(h.calls.fonts,[]);
 });
